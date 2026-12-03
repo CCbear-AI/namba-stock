@@ -26,7 +26,6 @@ export default function Gainers() {
   const [q, setQ] = useState("");
   const [show, setShow] = useState(20);
   const [lockOrder, setLockOrder] = useState<string[] | null>(null);
-  const [sel, setSel] = useState<string[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
 
   const all = useMemo(() => data?.rows ?? [], [data]);
@@ -50,7 +49,6 @@ export default function Gainers() {
   const maxAbs = Math.max(1, ...visible.map((r) => Math.abs(val(r, p))));
   const top = list[0];
   const cur = all.find((r) => r.c === (focus ?? top?.c));
-  const toggleSel = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c].slice(-9)));
 
   return (
     <div className="grid gap-3">
@@ -89,13 +87,12 @@ export default function Gainers() {
           </div>
           <div className="px-2 pb-2 overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th className="w-8"></th><th className="!text-left w-8">#</th><th className="!text-left">股票</th><th className="!text-left">{PL[p]}漲幅</th><th>股價</th><th>今日成交值</th><th>{PL[p]}走勢</th></tr></thead>
+              <thead><tr><th className="!text-left w-8">#</th><th className="!text-left">股票</th><th className="!text-left">{PL[p]}漲幅</th><th>股價</th><th>今日成交值</th><th>{PL[p]}走勢</th></tr></thead>
               <tbody>
                 {visible.map((r, i) => {
                   const v = val(r, p);
                   return (
                     <tr key={r.c} className={`click ${focus === r.c ? "bg-panel-2" : ""}`} onClick={() => setFocus(r.c)} onDoubleClick={() => router.push(`/stock/${r.c}`)}>
-                      <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`選取 ${r.n}`} checked={sel.includes(r.c)} onChange={() => toggleSel(r.c)} /></td>
                       <td className="!text-left mono text-[var(--gold)]">{String(i + 1).padStart(2, "0")}</td>
                       <td className="!text-left"><div className="font-semibold">{r.n}</div><div className="sub mono">{r.c} {r.ind}</div></td>
                       <td className="!text-left w-[160px]">
@@ -115,16 +112,8 @@ export default function Gainers() {
             {!data && <div className="sub text-center py-10 loading">載入中…</div>}
             <div className="flex flex-wrap gap-2 justify-center py-3">
               {show < list.length && <button className="btn" onClick={() => setShow(show + 20)}>再看 20 檔</button>}
-              <button className="btn" onClick={() => router.push(`/multi?codes=${list.slice(0, 10).map((r) => r.c).join(",")}`)}>前 10 名一起看</button>
             </div>
           </div>
-          {sel.length > 0 && (
-            <div className="sticky bottom-0 border-t border-line bg-panel px-4 py-2 flex items-center gap-3 rounded-b-[14px]">
-              <span>已選 {sel.length} 檔</span><span className="sub">多股比較使用{p === "d" ? "當日" : "近20日"}走勢</span>
-              <button className="sub hover:text-text" onClick={() => setSel([])}>清除</button>
-              <button className="btn gold ml-auto" onClick={() => router.push(`/multi?codes=${sel.join(",")}`)}>比較已選股票</button>
-            </div>
-          )}
         </div>
         {cur && (
           <div className="card self-start sticky top-28">

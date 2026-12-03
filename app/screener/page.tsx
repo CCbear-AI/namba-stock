@@ -100,7 +100,6 @@ function Screener() {
             <button className="sub hover:text-text" onClick={() => setSel(sel.length === hits.length ? [] : hits.map((r) => r.c))}>{sel.length === hits.length && hits.length ? "全不選" : "全選"}</button>
             <span>已選 {sel.length} 檔</span>
             <button className="btn gold" disabled={!sel.length} onClick={() => { wl.addMany(sel); setSel([]); }}>加入自選</button>
-            <button className="btn" disabled={!sel.length} onClick={() => router.push(`/multi?codes=${sel.slice(0, 9).join(",")}`)}>多股比較</button>
           </div>
         )}
         <div className="overflow-x-auto px-2 pb-2">

@@ -1,5 +1,5 @@
 "use client";
-// 迷你走勢圖：當日分時或近 N 日收盤折線（多股看盤、漲幅排行速覽用）
+// 迷你走勢圖：當日分時或近 N 日收盤折線（漲幅排行速覽用）
 import { useEffect, useMemo, useRef } from "react";
 import { createChart, AreaSeries, LineStyle, type IChartApi, type UTCTimestamp } from "lightweight-charts";
 import { usePoll } from "./hooks";

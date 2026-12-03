@@ -25,7 +25,6 @@ const NAV: Group[] = [
   ] },
   { label: "自選", items: [
     { to: "/watchlist", label: "自選股", tip: "自選群組、0050 權值股、創歷史新高、分點追蹤" },
-    { to: "/multi", label: "多股看盤", tip: "同時看多檔走勢，可帶入整個自選群組" },
     { to: "/alerts", label: "提醒", tip: "到價、漲跌幅、法人與策略提醒" },
   ] },
   { label: "個股", items: [{ to: "/stock/2330", label: "個股", tip: "K 線、五檔、分時明細、籌碼" }] },
