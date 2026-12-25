@@ -23,6 +23,7 @@
 - 台指期即時：期交所 MIS
 - 個股與加權 K 線：Yahoo Finance chart API；國際行情也是
 - 全市場日 K、三大法人、融資券、外資持股、借券、當沖：證交所／櫃買中心盤後資料 → `data/daily`、`data/chips`
+- 回測用長期日 K（近 5 年、含已下市櫃股票）、減資與面額變更、終止上市櫃名單：證交所／櫃買中心 → `archive/`（不部署，網站不會讀）
 - 類股指數日 K：證交所 MI_5MINS_INDEX → `data/sector-tse.json`；櫃買 sectinx → `data/sector-otc.json`
 - 期貨選擇權籌碼：期交所盤後 CSV → `data/futures.json`
 - 千張大戶、股東人數：集保開放資料（每週）→ `data/tdcc`
@@ -32,6 +33,7 @@
 ## 指令
 - `npm run dev` 本機開發
 - `npm run market-history -- 2025-09-01` 回補日 K／籌碼（不帶日期＝補最近 14 天）
+- `npm run archive` 重建回測用長期日 K（依限速約 1.5～2 小時，可中斷接續；涵蓋範圍與缺漏見 `archive/report.json`）。回測腳本用 `scripts/archive-lib.ts` 的 `loadArchive()` 讀，之後的日子自動接 `data/daily`，平常不用重跑
 - `npm run futures`、`npm run tdcc`、`npm run ath`（`-- update` 只用最新日 K 更新）、`npm run volcurve`
 - `npm run flow-recorder` 盤中資金流記錄＋盤中動態＋背景推播（`-- --test 2` 不看時間跑 2 輪測試）
 

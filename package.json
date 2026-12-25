@@ -12,6 +12,7 @@
     "flow-recorder": "tsx scripts/flow-recorder.ts",
     "flow-fix": "tsx scripts/flow-fix.ts",
     "market-history": "tsx scripts/market-history.ts",
+    "archive": "tsx scripts/archive.ts",
     "futures": "tsx scripts/futures.ts",
     "ath": "tsx scripts/ath.ts",
     "tdcc": "tsx scripts/tdcc.ts",
