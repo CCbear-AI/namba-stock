@@ -118,6 +118,12 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: npm run surge
+      - name: 飆股新舊分數並行記錄
+        # 記下新分數與飆股晚報各自的前 10 名，滿 20 個交易日後結算（data/surge-shadow）；只記錄，不影響網站名單
+        if: github.event.schedule != '0 1 * * 6'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm run surge-shadow
       - name: 自選收盤報告推播
         # 分點資料進來後，替有開「自選收盤報告」提醒的裝置各推一則（同一天只推一次）
         if: github.event.schedule != '0 1 * * 6'

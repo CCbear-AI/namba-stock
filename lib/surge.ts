@@ -13,7 +13,7 @@ const MIN_VAL = 30; // 近 20 日平均成交值 ≥ 3,000 萬（daily 的成交
 const HOLD = 20, HIT = 0.2, DROP = -0.1, GAP = 10, SHRINK = 30;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-type Ctx = {
+export type Ctx = {
   dates: string[]; s: Map<string, Series>;
 
   chipAt: (code: string, i: number) => number[] | undefined;
@@ -22,7 +22,7 @@ type Ctx = {
   brokerNet: (code: string, i: number) => [number, number] | null; // [前 15 名分點淨買, 成交量]（張）
 };
 
-function context(): Ctx {
+export function context(): Ctx {
   const { dates, s } = getDaily();
   const idx = new Map(dates.map((d, i) => [d, i]));
   const chipsByI = new Map<number, Record<string, number[]>>();
@@ -76,14 +76,14 @@ function minRange(a: number[], from: number, to: number) {
 const sma = (c: number[], n: number, e: number) => (e + 1 >= n ? avgRange(c, e - n + 1, e) : NaN);
 
 /** 這檔股票第 i 天夠不夠格（有交易、成交值夠、前 60 天都有資料） */
-function eligible(x: Series, i: number) {
+export function eligible(x: Series, i: number) {
   if (i < 60 || !(x.c[i] > 0) || !(x.v[i] > 0)) return false;
   for (let k = i - 60; k < i; k++) if (!(x.c[k] > 0)) return false;
   return avgRange(x.val, i - 19, i) >= MIN_VAL;
 }
 
 /** 第 i 天收盤後出現哪些訊號 */
-function signalsAt(ctx: Ctx, code: string, x: Series, i: number): SigId[] {
+export function signalsAt(ctx: Ctx, code: string, x: Series, i: number): SigId[] {
   const out: SigId[] = [];
   const { c, o, h, l, v } = x;
   const pct = (c[i] / c[i - 1] - 1) * 100;
