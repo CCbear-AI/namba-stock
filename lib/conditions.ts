@@ -56,12 +56,10 @@ export const CONDS: Cond[] = [
 ];
 export const COND = Object.fromEntries(CONDS.map((c) => [c.id, c]));
 
+// 起漲訊號、量增突破、量價推進已淘汰：扣成本回測（2022～2026）勝率約 36～40%，沒有贏過市場平均
 export const STRATEGIES: { id: string; label: string; conds: string[] }[] = [
-  { id: "rocket", label: "起漲訊號", conds: ["pct5", "vr2", "ma20"] },
   { id: "insti", label: "法人連買", conds: ["f3", "t3"] },
   { id: "limit", label: "漲停續強", conds: ["hi60", "limup"] },
-  { id: "volbrk", label: "量增突破", conds: ["vr2", "ma20", "hi60", "vol3k"] },
-  { id: "vpush", label: "量價推進", conds: ["rvol2", "vpu", "ma20"] },
 ];
 
 export function matchAll(r: ScanRow, ids: string[]) {
