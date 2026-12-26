@@ -5,115 +5,46 @@
 // 資料：archive/ 的長期日 K（含已下市櫃的股票）。法人、融資、集保、分點沒有長期資料，所以只用價量訊號
 // 用法：npm run surge-walkforward   輸出：docs/surge-walkforward.json
 import { writeFileSync } from "node:fs";
-import { backtest, eligible, signalsAt, SIGS, type Ctx, type SigId } from "../lib/surge";
-import { loadArchive, loadTaiex, type Series } from "./archive-lib";
+import { backtest, eligible, SIGS, type SigId } from "../lib/surge";
+import { loadTaiex } from "./archive-lib";
+import { broken, candidate, codes, dates, FEATS, inputs, lockedOpen, market, MAXH, mean, median, N, net, predict, PRICE_SIGS, px, r2, sma, START, TOP, trade, type Cand, type Model, type Out } from "./surge-model";
 
-const FEE = 0.001425, TAX = 0.003;
-const START = 60, TRAIN_MIN = 250, BLOCK = 20, MAXH = 20, TOP = 10, SHRINK = 30, GAP = 10, RECENT = 240, MIN_TRAIN_TRADES = 100;
+const TRAIN_MIN = 250, BLOCK = 20, SHRINK = 30, GAP = 10, RECENT = 240, MIN_TRAIN_TRADES = 100;
 const STOPS = [0, 0.07, 0.1, 0.15], HOLDS = [10, 20];
 const HEATS = ["不排除", "現行風險標記", "較嚴"] as const;
 const MKTS = ["不過濾", "加權指數 > 20 日線", "加權指數 > 60 日線", "過半股票站上 20 日線"] as const;
+const MODEL_FILE = "scripts/surge-shadow-model.json";
 const SEEN = "2026-04-08"; // 第一版只有短資料時看過這天以後的結果；新分數的設計受它影響，之前的才是沒看過的
-const PRICE_SIGS: SigId[] = ["rocket", "brk60", "squeeze", "dry", "gap", "limup", "bull"]; // 其他訊號沒有長期資料
+
 
 const { bt } = backtest();
-const rawA = loadArchive({ adjust: false }), adjA = loadArchive();
-const { dates } = rawA, N = dates.length;
-const mkCtx = (s: Map<string, Series>): Ctx => ({ dates, s, chipAt: () => undefined, marginOk: [], tdccAt: new Map(), brokerNet: () => null });
-const ctx = mkCtx(rawA.s), adjCtx = mkCtx(adjA.s);
-const codes = [...rawA.s.keys()].filter((c) => !c.startsWith("00"));
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
-const median = (a: number[]) => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
-
-/** 漲跌停價：參考價 ×1.1（無條件捨去到檔位）、×0.9（無條件進位） */
-const tick = (p: number) => (p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5);
-const limitUp = (ref: number) => { const p = ref * 1.1, t = tick(p); return Math.floor(p / t + 1e-6) * t; };
-const limitDown = (ref: number) => { const p = ref * 0.9, t = tick(p); return Math.ceil(p / t - 1e-6) * t; };
-
-type Px = { raw: Series; adj: Series; f: number[]; fill: number[]; last: number };
-const px = new Map<string, Px>();
-for (const c of codes) {
-  const raw = rawA.s.get(c)!, adj = adjA.s.get(c)!;
-  let v = NaN, last = -1;
-  const fill = adj.c.map((x, i) => { if (x > 0) { v = x; last = i; } return v; }); // 沒成交、下市後沿用最後收盤
-  px.set(c, { raw, adj, f: raw.c.map((x, i) => adj.c[i] / x), fill, last });
-}
-function prevIdx(a: number[], i: number) { for (let k = i - 1; k >= 0; k--) if (a[k] > 0) return k; return -1; }
-/** 第 k 天的參考價（前一次收盤，遇除權息用還原後換回當天價位） */
-const refAt = (p: Px, k: number) => { const j = prevIdx(p.raw.c, k); return j < 0 ? NaN : p.adj.c[j] / p.f[k]; };
-/** 除權息以外、漲跌停不可能出現的跳動（減資、分割、停牌後重新參考價）：價格不能直接比，整筆排除 */
-const broken = (p: Px, a: number, b: number) => { for (let k = a; k <= b; k++) { const j = prevIdx(p.adj.c, k); if (p.adj.c[k] > 0 && j >= 0 && Math.abs(p.adj.c[k] / p.adj.c[j] - 1) > 0.115) return true; } return false; };
-
-type Out = { x: number; g: number; m: number; gone?: boolean }; // 出場日、毛報酬、同期大盤、抱到下市（用最後收盤算）
-/** 第 i 天訊號的一筆交易；null＝還沒走完 */
-function trade(p: Px, i: number, stop: number, hold: number): Out | null {
-  const { adj, raw } = p, entry = adj.o[i + 1], sl = entry * (1 - stop) * (1 + 1e-9);
-  for (let k = i + 1; k < N; k++) {
-    if (!(adj.c[k] > 0)) continue;
-    const locked = raw.h[k] === raw.l[k] && raw.c[k] <= limitDown(refAt(p, k)) + 1e-6;
-    if (locked) continue;
-    const late = k > i + hold; // 到期日停牌或鎖跌停，順延到能賣的第一天開盤
-    if (late) return { x: k, g: adj.o[k] / entry - 1, m: 0 };
-    if (stop && k > i + 1 && adj.o[k] <= sl) return { x: k, g: adj.o[k] / entry - 1, m: 0 };
-    if (stop && adj.l[k] <= sl) return { x: k, g: -stop, m: 0 };
-    if (k === i + hold) return { x: k, g: adj.c[k] / entry - 1, m: 0 };
-  }
-  return i + hold < N ? { x: Math.max(p.last, i + hold), g: adj.c[p.last] / entry - 1, m: 0, gone: true } : null;
-}
-/** 全市場等權（還原價）：第 i+1 天開盤 → 第 x 天收盤 */
-const mktMemo = new Map<number, number>();
-function market(i: number, x: number) {
-  const key = i * 10000 + x, hit = mktMemo.get(key);
-  if (hit != null) return hit;
-  let s = 0, n = 0;
-  for (const { adj, fill } of px.values()) { const a = adj.o[i + 1], b = fill[x]; if (a > 0 && b > 0 && adj.val[i] > 0) { s += b / a - 1; n++; } }
-  const v = n ? s / n : 0;
-  mktMemo.set(key, v);
-  return v;
-}
-const net = (g: number) => ((1 + g) * (1 - FEE - TAX)) / (1 + FEE) - 1;
 
 // ---- 每一筆候選（當天有任何訊號、收紅、買得到） ----
-type Ev = { c: string; i: number; sigs: SigId[]; raw: SigId[]; heat: number; f: number[]; out: (Out | null)[]; hit: boolean; drop: boolean };
-const FEATS = ["近5日漲幅", "近20日漲幅", "離月線", "20日波動", "近60日漲幅", "量比", "成交值", "離60日高", "當日漲幅"];
+type Ev = Cand & { out: (Out | null)[]; hit: boolean; drop: boolean };
 const evs: Ev[] = [];
 const skip = { limit: 0, broken: 0 };
-const sma = (a: number[], n: number, i: number) => mean(a.slice(i - n + 1, i + 1).filter((v) => v > 0));
 const breadth = new Array<number>(N).fill(NaN);
 for (let i = START; i < N; i++) {
   let up = 0, n = 0;
   for (const [c, p] of px) {
     if (!eligible(p.raw, i)) continue;
-    const { adj, raw } = p, a = adj.c, ma = sma(a, 20, i);
-    n++; if (a[i] > ma) up++;
-    if (i + 1 >= N || !(raw.o[i + 1] > 0) || a[i] <= a[i - 1]) continue;
-    const sigs = signalsAt(adjCtx, c, adj, i), rs = signalsAt(ctx, c, raw, i);
-    if (!sigs.length && !rs.length) continue;
-    if (raw.o[i + 1] >= limitUp(refAt(p, i + 1)) - 1e-6) { skip.limit++; continue; }
+    const { adj, raw } = p;
+    n++; if (adj.c[i] > sma(adj.c, 20, i)) up++;
+    if (i + 1 >= N || !(raw.o[i + 1] > 0)) continue;
+    const q = candidate(c, p, i);
+    if (!q) continue;
+    if (lockedOpen(p, i)) { skip.limit++; continue; }
     if (broken(p, i - 59, Math.min(N - 1, i + MAXH + 5))) { skip.broken++; continue; }
-    const d5 = a[i] / a[i - 5] - 1, d20 = a[i] / a[i - 20] - 1, bias = a[i] / ma - 1;
-    const rets = Array.from({ length: 20 }, (_, k) => a[i - k] / a[i - k - 1] - 1), mr = mean(rets);
-    const vol = Math.sqrt(mean(rets.map((v) => (v - mr) ** 2)));
-    const heat = d5 >= 0.15 || d20 >= 0.3 || bias >= 0.15 ? (d5 >= 0.2 || d20 >= 0.4 || bias >= 0.2 ? 2 : 1) : 0;
     const out = STOPS.flatMap((s) => HOLDS.map((h) => { const o = trade(p, i, s, h); if (o) o.m = market(i, o.x); return o; }));
     const e = adj.o[i + 1], win = Array.from({ length: Math.min(MAXH, N - 1 - i) }, (_, k) => i + 1 + k);
-    evs.push({
-      c, i, sigs, raw: rs, heat, out,
-      f: [d5, d20, bias, vol, a[i] / a[i - 60] - 1, raw.v[i] / sma(raw.v, 5, i - 1), Math.log(sma(raw.val, 20, i)), a[i] / Math.max(...a.slice(i - 59, i + 1)) - 1, a[i] / a[i - 1] - 1],
-      hit: win.some((k) => adj.h[k] / e - 1 >= 0.2), drop: win.some((k) => adj.l[k] / e - 1 <= -0.1),
-    });
+    evs.push({ ...q, out, hit: win.some((k) => adj.h[k] / e - 1 >= 0.2), drop: win.some((k) => adj.l[k] / e - 1 <= -0.1) });
   }
   breadth[i] = n ? up / n : NaN;
 }
 const byDay = new Map<number, Ev[]>();
 for (const e of evs) { const d = byDay.get(e.i); if (d) d.push(e); else byDay.set(e.i, [e]); }
-// 連續特徵換成當天候選裡的排名（-0.5～0.5），不受極端值影響
 const X = new Map<Ev, number[]>();
-for (const day of byDay.values()) {
-  const rk = FEATS.map((_, j) => { const s = [...day].sort((a, b) => a.f[j] - b.f[j]); return new Map(s.map((e, k) => [e, day.length > 1 ? k / (day.length - 1) - 0.5 : 0])); });
-  for (const e of day) X.set(e, [...rk.map((m) => m.get(e)!), ...PRICE_SIGS.map((g) => (e.sigs.includes(g) ? 1 : 0))]);
-}
+for (const day of byDay.values()) for (const [e, x] of inputs(day)) X.set(e, x);
 
 const idxBars = new Map(loadTaiex().map((b) => [b[0], b[4]]));
 const idxDates = [...idxBars.keys()], idxC = [...idxBars.values()];
@@ -141,7 +72,7 @@ function origScore(known: Ev[]): Scorer {
 }
 /** 新分數：訊號＋連續特徵一起做 ridge 迴歸（重複的訊號不會重複加分、過熱與高波動可以扣分），目標是 20 日扣成本超額（截到 ±30%），或 20 日扣成本有沒有賺（goal＝win） */
 type Goal = "ex" | "win";
-function ridgeScore(known: Ev[], goal: Goal): { sc: Scorer; beta: number[] } {
+function ridgeScore(known: Ev[], goal: Goal): { sc: Scorer; beta: number[]; model: Model } {
   const n = known.length, xs = known.map((e) => X.get(e)!), P = xs[0].length;
   const y = known.map((e) => { const o = e.out[base20]!; if (goal === "win") return net(o.g) > 0 ? 100 : 0; return Math.max(-0.3, Math.min(0.3, net(o.g) - o.m)) * 100; });
   const mu = Array.from({ length: P }, (_, j) => mean(xs.map((x) => x[j]))), sd = mu.map((m, j) => Math.sqrt(mean(xs.map((x) => (x[j] - m) ** 2))) || 1), my = mean(y);
@@ -150,7 +81,8 @@ function ridgeScore(known: Ev[], goal: Goal): { sc: Scorer; beta: number[] } {
   for (let a = 0; a < P; a++) A[a][a] += 0.1;
   for (let a = 0; a < P; a++) { const d = A[a][a]; for (let b = a; b <= P; b++) A[a][b] /= d; for (let r = 0; r < P; r++) if (r !== a) { const q = A[r][a]; for (let b = a; b <= P; b++) A[r][b] -= q * A[a][b]; } }
   const beta = A.map((r) => r[P]);
-  return { beta, sc: (e) => X.get(e)!.reduce((s, v, j) => s + beta[j] * ((v - mu[j]) / sd[j]), my) };
+  const model = { mu, sd, beta, base: my };
+  return { beta, model, sc: (e) => predict(model, X.get(e)!) };
 }
 
 // ---- 選股與統計 ----
@@ -211,6 +143,13 @@ function stat(label: string, all: Rec[], from: number, to: number, base?: Rec[])
 const LAST = N - 1 - MAXH; // 訊號日要小於這天才有完整 20 天
 const OOS_FROM = START + TRAIN_MIN + MAXH + 1, OOS_TO = LAST;
 const knownAt = (t: number) => evs.filter((e) => e.i < t && e.out[base20] && e.out[base20]!.x < t); // 出場日早於 t 才算已知
+if (process.argv.includes("--freeze")) {
+  // 並行記錄用的模型：用目前全部已出場的交易訓練一次就固定。檔案已存在就不覆寫，重新訓練等於重新開始記錄
+  const known = knownAt(N), { model } = ridgeScore(known, "win");
+  writeFileSync(MODEL_FILE, JSON.stringify({ trainedTo: dates[N - 1], trades: known.length, inputs: [...FEATS, ...PRICE_SIGS], ...model }, null, 1) + "\n", { flag: "wx" });
+  console.log(`已固定模型：${known.length} 筆交易，資料到 ${dates[N - 1]}`);
+  process.exit(0);
+}
 const blocks: number[] = []; for (let b = OOS_FROM; b < OOS_TO; b += BLOCK) blocks.push(b);
 const GRID: Cfg[] = MKTS.flatMap((_, mkt) => HEATS.flatMap((_, heat) => STOPS.flatMap((stop) => HOLDS.map((hold) => ({ mkt, heat, stop, hold })))));
 const cfgName = (c: Cfg) => `${MKTS[c.mkt]}／過熱${HEATS[c.heat]}／${c.stop ? `停損 ${Math.round(c.stop * 100)}%` : "不停損"}／抱 ${c.hold} 天`;
@@ -251,7 +190,7 @@ function walk(which: Kind, choose: (bi: number) => Cfg, min = minOf(which), top 
 // 對照：不看訊號，任何一天任何一檔夠格的股票都買（一樣排除漲停買不到、扣成本）
 const any: Rec[] = [];
 for (const p of px.values()) for (let i = OOS_FROM; i < OOS_TO; i++) {
-  if (!eligible(p.raw, i) || !(p.raw.o[i + 1] > 0) || p.raw.o[i + 1] >= limitUp(refAt(p, i + 1)) - 1e-6 || broken(p, i, Math.min(N - 1, i + MAXH + 5))) continue;
+  if (!eligible(p.raw, i) || !(p.raw.o[i + 1] > 0) || lockedOpen(p, i) || broken(p, i, Math.min(N - 1, i + MAXH + 5))) continue;
   const o = trade(p, i, 0, MAXH);
   if (o) any.push({ i, r: net(o.g) * 100, x: (net(o.g) - market(i, o.x)) * 100 });
 }
