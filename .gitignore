@@ -46,3 +46,6 @@ next-env.d.ts
 # impeccable live 模式的本機暫存（工作階段紀錄等）
 .impeccable/live/
 .impeccable/hook.cache.json
+
+# npm run archive 的下載暫存
+/.cache/
