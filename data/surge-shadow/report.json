@@ -1,0 +1,34 @@
+{
+ "updated": "2026-12-24",
+ "from": "2026-12-24",
+ "trainedTo": "2026-12-24",
+ "days": 1,
+ "closedDays": 0,
+ "missingOrig": 0,
+ "new": {
+  "done": 0,
+  "win": null,
+  "avg": null,
+  "median": null,
+  "avgWin": null,
+  "avgLoss": null,
+  "ex": null,
+  "pending": 10,
+  "limit": 0,
+  "repeat": 0,
+  "noTrade": 0
+ },
+ "orig": {
+  "done": 0,
+  "win": null,
+  "avg": null,
+  "median": null,
+  "avgWin": null,
+  "avgLoss": null,
+  "ex": null,
+  "pending": 10,
+  "limit": 0,
+  "repeat": 0,
+  "noTrade": 0
+ }
+}
