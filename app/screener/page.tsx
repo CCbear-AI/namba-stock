@@ -59,7 +59,7 @@ function Screener() {
   const alertRule = rules.find((r) => r.kind === "strategy" && [...(r.conds ?? [])].sort().join(",") === key);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[280px_1fr]">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_1fr]">
       <div className="card self-start lg:sticky lg:top-28 flex flex-col max-h-[calc(100vh-8rem)]">
         <div className="card-h text-[16px]">條件選股</div>
         <div className="px-4 sub">快速策略</div>

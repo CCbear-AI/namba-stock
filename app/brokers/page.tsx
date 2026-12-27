@@ -59,10 +59,10 @@ function Brokers() {
   const pick = (c: string) => { setCode(c); setTab("stock"); window.scrollTo({ top: 0 }); };
   if (moved) return null;
   return (
-    <div className="grid gap-3" id="brokers-area">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]" id="brokers-area">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[16px] font-semibold">分點進出<Help>每天收盤後掃描成交值夠的股票（近 20 日平均每天 1,000 萬以上，約 1,000 檔、不含 ETF），記下各檔買超、賣超前 15 名的券商分點，保留近 70 個交易日。沒進前 15 名的日子看不到、當作 0；金額＝張數 × 當天收盤價。只描述誰在買賣，不是買賣建議。</Help></h1>
-        <div className="seg">{TABS.map(([t, l]) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{l}{t === "stock" ? ` ${code}` : ""}</button>)}</div>
+        <div className="seg scroll-x max-w-full">{TABS.map(([t, l]) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{l}{t === "stock" ? ` ${code}` : ""}</button>)}</div>
         <StockPicker className="w-[260px]" placeholder="查股票：代號或名稱" onPick={pick} />
         <BrokerSearch onPick={setBroker} />
         <span className="ml-auto"><ExportBtn name="分點進出" target={() => document.getElementById("brokers-area")} /></span>
@@ -103,7 +103,7 @@ function StockTab({ code, onBroker }: { code: string; onBroker: (b: { id: string
   if (!data) return <div className="sub py-20 text-center loading">分點資料載入中…</div>;
   if (data.error) return <div className="card sub py-16 text-center">{data.error}</div>;
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="card px-4 py-3 flex flex-wrap items-center gap-3">
         <Link href={`/stock/${data.code}`} className="text-[18px] font-semibold hover:underline">{data.name}</Link>
         <span className="mono text-text-2">{data.code}</span>
@@ -112,19 +112,19 @@ function StockTab({ code, onBroker }: { code: string; onBroker: (b: { id: string
         <div className="seg ml-2">{([1, 5, 20] as const).map((d) => <button key={d} className={days === d ? "on" : ""} onClick={() => setDays(d)}>近 {d} 日</button>)}</div>
         <span className="sub">{md(data.from)}–{md(data.to)}</span>
       </div>
-      <div className="grid gap-3 lg:grid-cols-[1fr_380px] items-start">
-        <div className="grid gap-3 min-w-0">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_380px] items-start">
+        <div className="grid gap-3 grid-cols-[minmax(0,1fr)] min-w-0">
           <BrokerK d={data} onBroker={onBroker} />
           <Heat d={data} onBroker={onBroker} />
         </div>
-        <div className="grid gap-3">
+        <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
           <Conc d={data} onBroker={onBroker} />
           {data.handoff && <HandoffCard h={data.handoff} />}
           <Compare d={data} />
           <Summary d={data} />
         </div>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
         <Top15 rows={data.buy} side="buy" onBroker={onBroker} />
         <Top15 rows={data.sell} side="sell" onBroker={onBroker} />
       </div>
@@ -433,7 +433,7 @@ function BrokerPanel({ b, onClose, onStock }: { b: { id: string; n: string }; on
                 {data.score.rows.map((r) => <span key={r.h}>{r.h} 天 {r.avg == null ? <span className="sub">—</span> : <><span className={`mono ${cls(r.avg)}`}>{r.avg > 0 ? "+" : ""}{r.avg.toFixed(2)}%</span> <span className="sub">勝率 {r.win}%・{num(r.cnt)} 次</span></>}</span>)}
               </div>
             )}
-            <div className="grid gap-3 md:grid-cols-2 px-2 pb-3">{list(data.buy, "buy")}{list(data.sell, "sell")}</div>
+            <div className="grid gap-3 grid-cols-[minmax(0,1fr)] md:grid-cols-2 px-2 pb-3">{list(data.buy, "buy")}{list(data.sell, "sell")}</div>
           </>
         )}
         <div className="sub px-4 pb-3">只算得到這家分點有進各股前 15 名的日子；點一列看那檔股票的分點。</div>
@@ -498,9 +498,9 @@ function HandoffAll({ onStock, seg }: { onStock: (c: string) => void; seg: React
     </div>
   );
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="card px-4 py-3 text-[13px] flex flex-wrap items-center gap-1">{seg}<span className="ml-2">籌碼在往誰的手上走</span><Help>{HANDOFF_HELP} 只看近 20 日平均每天成交 1 億以上、這週雙方進出 1 億以上的股票。</Help><span className="sub ml-2">分點怎麼分類</span><Help>{CLS_HELP}</Help></div>
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] xl:grid-cols-2">
         {table(data.stable, "籌碼變安定", "放長的在接、短線的在出", true)}
         {table(data.float, "籌碼變浮動", "短線的在接、放長的在出", false)}
       </div>
@@ -530,7 +530,7 @@ function Tw50Tab({ onStock, seg }: { onStock: (c: string) => void; seg: ReactNod
   const t = data.total;
   const max = Math.max(1, ...data.rows.map((r) => Math.abs(r.score)));
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="card px-4 py-3 grid gap-2">
         <div className="flex flex-wrap items-center gap-3">
           {seg}<span className="font-semibold">0050 成分股：籌碼在往誰的手上走</span><span className="sub">{md(data.from)}–{md(data.date)} · 近 5 日</span>
@@ -548,7 +548,7 @@ function Tw50Tab({ onStock, seg }: { onStock: (c: string) => void; seg: ReactNod
           <span className="mono sub w-12 text-right">{md(dates[at] ?? data.date)}</span>
         </div>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
         {GRP.map(([g, title, sub]) => {
           const rows = data.rows.filter((r) => r.grp === g);
           return (
@@ -593,7 +593,7 @@ function DtTab({ onStock, onBroker }: { onStock: (c: string) => void; onBroker: 
     : k === "dumped" ? `${data.prev ? md(data.prev) : ""} 隔日沖分點買的，${md(data.date)} 那幾家賣了多少（只看得到賣超前 15 名，實際可能倒更多）。`
     : "隔日沖分點：買超之後，隔天就在同一檔賣掉一半以上的「次數」比例 22.5% 以上（外資不算，高周轉多半是程式交易）。點名字看它今天買了什麼。";
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="card">
         <div className="card-h" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
           <div className="seg">{([["today", `明天要倒的 ${data.today.length}`], ["dumped", "倒了沒"], ["list", "名單"]] as const).map(([id, l]) => <button key={id} className={k === id ? "on" : ""} onClick={() => setK(id)}>{l}</button>)}</div>
@@ -677,7 +677,7 @@ function ScoreTab({ onStock, onBroker }: { onStock: (c: string) => void; onBroke
     : side === "bad" ? "跟著買，之後平均跑輸大盤最多的分點：它買的時候反而要小心"
     : `${md(data.date)} 收盤：成績前 30 名、前後一致的分點今天各買了什麼（每筆 500 萬以上）`;
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="card px-4 py-3 grid gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="font-semibold text-[14px]">分點訊號成績單<Help>{SCORE_HELP}</Help></span>

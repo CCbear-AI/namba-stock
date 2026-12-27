@@ -51,7 +51,7 @@ export default function Gainers() {
   const cur = all.find((r) => r.c === (focus ?? top?.c));
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]">
       <div className="flex items-end gap-3">
         <div>
           <h1 className="text-3xl font-bold" style={{ fontFamily: "'Noto Serif TC', serif" }}>漲幅排行</h1>
@@ -79,7 +79,7 @@ export default function Gainers() {
         <span className="ml-auto sub inline-flex items-center">計算方式<Help align="right">只列上漲的股票；{p === "d" ? "漲幅以昨收為基準。" : `對比 ${p} 個交易日前收盤，未還原除權息。`}</Help></span>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[1fr_340px]">
         <div className="card">
           <div className="card-h">
             <span>{PL[p]}漲幅排行 <span className="chip ml-1">{list.length.toLocaleString()}</span><div className="sub mt-1">漲幅由高到低，同幅度依成交值排序</div></span>

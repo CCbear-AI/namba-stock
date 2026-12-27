@@ -66,7 +66,7 @@ function Watchlist() {
   };
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[220px_1fr]">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[220px_1fr]">
       <div className="card self-start p-3">
         <div className="sub px-1 mb-2">群組</div>
         {groups.map((x) => (
@@ -91,7 +91,7 @@ function Watchlist() {
           <BrokerTrack onStock={(c) => router.push(`/brokers?tab=stock&code=${c}`)} />
         </div>
       ) : (
-      <div className="grid gap-3 content-start min-w-0">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] content-start min-w-0">
       <div className="card" ref={area}>
         <div className="card-h flex-wrap">
           <div className="flex items-center gap-2">
