@@ -45,7 +45,7 @@ export default function Limits() {
   };
 
   return (
-    <div className="grid gap-3" id="limits-area">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)]" id="limits-area">
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-bold">漲跌停監控</h1><span className="sub">漲跌幅限制 ±10% · {data?.open ? "盤中每 40 秒更新" : "已收盤"}</span>
         <span className="ml-auto"><ExportBtn name="漲跌停監控" target={() => document.getElementById("limits-area")} /></span>
@@ -58,7 +58,7 @@ export default function Limits() {
           <div className="h-1.5 bg-panel-2 rounded mt-2"><div className="h-full bg-[var(--up)] rounded" style={{ width: `${sealRate}%` }} /></div><div className="sub mt-1">鎖住 {lockedN} 檔</div></div>
         <Card l="最高連續漲停" v={best ? `${best.limStreak} 天` : "—"} c="up" s={best ? `${best.c} ${best.n} · ${best.ind}` : ""} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-2">
         <div className="card"><div className="card-h">漲跌幅分布 <span className="sub">上市櫃個股 {rows.length.toLocaleString()} 檔</span></div><div className="px-3 pb-3"><Distribution rows={rows} /></div></div>
         <div className="card">
           <div className="card-h">漲停族群分布 <span className="sub">點族群篩選個股表格</span></div>
@@ -75,8 +75,8 @@ export default function Limits() {
         </div>
       </div>
       <div className="card">
-        <div className="card-h">
-          <div className="seg">{(Object.keys(TAB_L) as Tab[]).map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_L[t]} {({ up: ups, dn: dns, upOpen, dnOpen }[t]).length}</button>)}</div>
+        <div className="card-h flex-wrap">
+          <div className="seg scroll-x max-w-full">{(Object.keys(TAB_L) as Tab[]).map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_L[t]} {({ up: ups, dn: dns, upOpen, dnOpen }[t]).length}</button>)}</div>
           <span className="sub">{ind && <button className="chip mr-2" onClick={() => setInd(null)}>{ind} ✕</button>}{tab === "up" ? "依漲停委買張數排序 · 由大到小" : tab === "dn" ? "依跌停委賣張數排序" : "依成交量排序"}<Help align="right">首次漲停時間與打開次數來自盤中資金流記錄器（每 30 秒比對一次）。</Help></span>
         </div>
         <div className="overflow-x-auto px-2 pb-2">

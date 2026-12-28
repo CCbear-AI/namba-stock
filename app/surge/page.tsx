@@ -119,7 +119,7 @@ export default function Page() {
           </div>
         </div>
 
-        <div className="grid gap-3 self-start min-w-0">
+        <div className="grid gap-3 grid-cols-[minmax(0,1fr)] self-start min-w-0">
           <div className="card">
             <div className="card-h"><span className="mr-auto flex items-center gap-1">分數有沒有用<Help>{OOS_HELP}</Help>{ok && <span className="sub ml-2">{md(data.bt.mid)} 之後的資料驗證</span>}</span></div>
             <div className="overflow-x-auto px-2 pb-3">

@@ -189,30 +189,39 @@ export async function checkup(code: string, opts: { rev?: Map<string, { ym: stri
   return { code, date, close, lights, good, bad, verdict };
 }
 
-const SYSTEM = `你是台灣股市的看盤助理。使用者給你一檔股票的體檢燈號（全部是程式算好的事實），請寫一句總結。
+const SYSTEM = `你是台灣股市的看盤助理。使用者給你一檔股票的體檢結果（全部是程式算好的事實），請寫一句總結。
 規則：
-- 只能根據提供的燈號內容，不要捏造數字、消息面或產業看法。
+- 只能根據提供的體檢內容，不要捏造數字、消息面或產業看法。
 - 先講整體狀態，再點出最值得注意的一兩件事（優點或風險），不要逐條複述。
-- 綠燈是偏好、紅燈是偏弱、黃燈是中性或要留意；黃燈、參考的項目不要硬說成缺點。融資使用率低、融資減少都不是缺點。
+- 每個項目標「強」「留意」「弱」或「參考」；留意、參考的項目不要硬說成缺點。融資使用率低、融資減少都不是缺點。
+- 只用強、弱描述，不要提燈號或紅綠顏色（網頁上紅色是強、綠色是弱，寫顏色會讓人看反）。
 - 不要給買賣建議（不要說「建議買進」「可以布局」），用描述的口吻。
 - 繁體中文、台灣用語，50 字內，只輸出那一句話。`;
 
-const LV_NAME: Record<Lv, string> = { g: "綠燈", y: "黃燈", r: "紅燈", n: "參考" };
+const LV_NAME: Record<Lv, string> = { g: "強", y: "留意", r: "弱", n: "參考" };
+
+/** AI 總結若還是寫了「綠4紅0」「綠燈」，改成強弱：網頁照台股習慣用紅色代表強，寫顏色會跟燈號相反 */
+export function plainLights(s: string): string {
+  return s
+    .replace(/綠\s*(\d+)([、，,\s]*)紅\s*(\d+)/g, "強$1$2弱$3")
+    .replace(/皆綠燈?/g, "皆偏強").replace(/皆紅燈?/g, "皆偏弱")
+    .replace(/綠燈/g, "強項").replace(/紅燈/g, "弱項").replace(/黃燈/g, "留意項目");
+}
 
 export async function checkupAi(x: Checkup, name: string): Promise<string> {
-  const facts = [`${x.code} ${name}，${x.date} 收盤 ${x.close}，程式判斷：${x.verdict}（綠 ${x.good}、紅 ${x.bad}）`, ...x.lights.map((l) => `${l.name}（${LV_NAME[l.lv]}）：${l.text}`)].join("\n");
+  const facts = [`${x.code} ${name}，${x.date} 收盤 ${x.close}，程式判斷：${x.verdict}（強 ${x.good} 項、弱 ${x.bad} 項）`, ...x.lights.map((l) => `${l.name}（${LV_NAME[l.lv]}）：${l.text}`)].join("\n");
   const text = await chat([{ role: "system", content: SYSTEM }, { role: "user", content: facts }], { timeout: 240_000 });
   const s = text.replace(/<think>[\s\S]*?<\/think>/g, "").trim().replace(/^["「]|["」]$/g, "").split("\n").filter(Boolean).at(-1) ?? "";
   if (!s) throw new Error("AI 沒有回應內容");
-  return s.slice(0, 120);
+  return plainLights(s).slice(0, 120);
 }
 
 const BATCH_SYSTEM = SYSTEM.replace("請寫一句總結。", "請替每一檔各寫一句總結。").replace("只輸出那一句話。", '只輸出 JSON：{"items":[{"c":"代號","text":"總結"}]}');
 
 /** 批次版：一次問好幾檔（scripts/checkup-all.ts 每天預先算），回傳 代號 → 一句總結 */
 export async function checkupAiBatch(list: { x: Checkup; name: string }[]): Promise<Map<string, string>> {
-  const facts = list.map(({ x, name }) => [`## ${x.code} ${name}，${x.date} 收盤 ${x.close}，程式判斷：${x.verdict}（綠 ${x.good}、紅 ${x.bad}）`, ...x.lights.map((l) => `${l.name}（${LV_NAME[l.lv]}）：${l.text}`)].join("\n")).join("\n\n");
+  const facts = list.map(({ x, name }) => [`## ${x.code} ${name}，${x.date} 收盤 ${x.close}，程式判斷：${x.verdict}（強 ${x.good} 項、弱 ${x.bad} 項）`, ...x.lights.map((l) => `${l.name}（${LV_NAME[l.lv]}）：${l.text}`)].join("\n")).join("\n\n");
   const j = parseJson<{ items: { c: string; text: string }[] }>(await chat([{ role: "system", content: BATCH_SYSTEM }, { role: "user", content: facts }], { timeout: 240_000 }));
   const ok = new Set(list.map((l) => l.x.code));
-  return new Map((j.items ?? []).filter((r) => ok.has(String(r.c)) && r.text).map((r) => [String(r.c), String(r.text).trim().slice(0, 120)]));
+  return new Map((j.items ?? []).filter((r) => ok.has(String(r.c)) && r.text).map((r) => [String(r.c), plainLights(String(r.text).trim()).slice(0, 120)]));
 }

@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     const noStore = { headers: { "Cache-Control": "no-store" } };
     if (!aiReady()) return Response.json({ ...x, aiError: "AI 未設定" }, noStore);
 
-    const key = `v2|${code}|${x.date}`;
+    const key = `v3|${code}|${x.date}`;
     const hit = (await cache.get(key).catch(() => null)) as string | null;
     if (hit) return Response.json({ ...x, ai: hit }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" } });
 

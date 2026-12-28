@@ -47,7 +47,8 @@ async function facts() {
 
   const ct = t.contrib;
   if (ct) L.push(`權值股拉抬：${ct.up.slice(0, 3).map((x: { n: string; pt: number }) => `${x.n}(${sign(x.pt, 1)}點)`).join("、")}；拖累：${ct.down.slice(0, 3).map((x: { n: string; pt: number }) => `${x.n}(${sign(x.pt, 1)}點)`).join("、")}`);
-  if (t.futures?.price) L.push(`台指期近月：${t.futures.price}（${sign(t.futures.chg, 0)}），基差 ${t.futures.basis}`);
+  const basis: number = t.futures?.price ? t.futures.basis : 0; // 0＝沒有現貨指數可比
+  if (t.futures?.price) L.push(`台指期近月：${t.futures.price}（今天${t.futures.chg >= 0 ? "漲" : "跌"} ${Math.abs(Math.round(t.futures.chg))} 點）${basis ? `，期貨比加權指數現貨${basis > 0 ? "高" : "低"}，${basisPhrase(basis)}` : ""}`);
 
   if (!c.error) {
     const mk = c.market;
@@ -67,7 +68,7 @@ async function facts() {
   const tw = (m.indices as Q[]).find((q) => q.n.includes("加權"));
   const nm = (x: { n: string }) => x.n.replace(/\*$/, "");
   return {
-    date, text: L.join("\n"), open: m.open as boolean, marketDate: date, taiexChg: tw?.chg ?? NaN,
+    date, text: L.join("\n"), open: m.open as boolean, marketDate: date, taiexChg: tw?.chg ?? NaN, basis,
     names: stocks.map(nm),
     up: ((ct?.up ?? []) as { n: string }[]).slice(0, 3).map(nm),
     down: ((ct?.down ?? []) as { n: string }[]).slice(0, 3).map(nm),
@@ -82,6 +83,7 @@ const SYSTEM = `你是台股盤後評論員。根據使用者提供的當日數�
 {"headline":"20字內標題","points":["重點1","重點2","重點3"],"watch":"明天可留意的一句話（40字內）"}
 講權值股拉抬／拖累點數時，個股名稱只能用「權值股拉抬」「拖累」那一行列出的，不要換成別檔。
 標題若寫點數，必須是加權指數的漲跌點數，照使用者訊息最後「標題點數寫法」那行寫，不能拿基差、期貨或個股的點數。
+升水、貼水、基差只能寫台指期那一行給的點數；台指期當天漲跌的點數不是升貼水。
 金額一律用「億」，照數據原本的億數寫（例如 -1143.9 億可寫「賣超約1144億」），絕對不要換算成「兆」。
 points 3～5 點，每點 50 字內，涵蓋大盤表現、資金集中的族群或個股、法人動向、期貨或國際（有資料才寫）。`;
 
@@ -104,6 +106,15 @@ async function main() {
         const fixed = fixPoints(j.headline, f.taiexChg);
         console.log(`標題點數不對（${bad}），改成「${fixed}」`);
         j.headline = fixed;
+      }
+      // 升貼水點數不准跟台指期當天漲跌弄混（曾把漲 942 點寫成「升水 942 點」）；最後一次還錯就由程式改成正確數字
+      const badBasis = [j.headline, ...j.points, j.watch ?? ""].map((p) => checkBasis(p, f.basis)).filter(Boolean);
+      if (badBasis.length) {
+        if (k < 2) throw new Error(`升貼水不對：${badBasis.join("；")}`);
+        console.log(`升貼水不對（${badBasis.join("；")}），改成「${basisPhrase(f.basis)}」`);
+        j.headline = fixBasis(j.headline, f.basis);
+        j.points = j.points.map((p) => fixBasis(p, f.basis));
+        if (j.watch) j.watch = fixBasis(j.watch, f.basis);
       }
       // 金額不准寫「兆」（AI 自己換算常差十倍：1143.9 億寫成 1.14 兆）
       if (hasTrillion(j.headline)) throw new Error(`標題金額用了兆：${j.headline}`);
@@ -174,6 +185,30 @@ export function pointPhrase(chg: number): string {
 export function fixPoints(text: string, chg: number): string {
   return text.replace(/(逾|超過|超|近|約|將近)?\s*([0-9][0-9,.]*|[零一二兩三四五六七八九十百千萬]+)\s*點/g, (m) =>
     checkPoints(m, chg) ? pointPhrase(chg) : m);
+}
+
+/** 升貼水的正確寫法：期貨高於現貨＝升水，低於＝貼水 */
+export function basisPhrase(basis: number): string {
+  return `${basis > 0 ? "升水" : "貼水"} ${Math.abs(basis)} 點`;
+}
+
+const BASIS_RE = /(升水|貼水|正價差|逆價差|基差)(?:為|約|達|是)?\s*([+-]?[0-9][0-9,]*(?:\.[0-9]+)?)\s*點?/g;
+const basisOk = (word: string, num: string, basis: number) => {
+  const v = Number(num.replace(/,/g, ""));
+  const dir = word === "基差" ? Math.sign(v) : /升水|正價差/.test(word) ? 1 : -1;
+  return dir === Math.sign(basis) && Math.abs(Math.abs(v) - Math.abs(basis)) <= 1;
+};
+
+/** 「升水／貼水／基差 N 點」要跟程式算的基差對得上；對不上回傳說明（basis 是 0＝沒資料，不檢查） */
+export function checkBasis(text: string, basis: number): string | null {
+  if (!basis) return null;
+  for (const m of text.matchAll(BASIS_RE)) if (!basisOk(m[1], m[2], basis)) return `「${m[0]}」但應為${basisPhrase(basis)}`;
+  return null;
+}
+
+/** 把對不上的「升水 N 點」換成正確寫法 */
+export function fixBasis(text: string, basis: number): string {
+  return basis ? text.replace(BASIS_RE, (m, w: string, n: string) => (basisOk(w, n, basis) ? m : basisPhrase(basis))) : text;
 }
 
 /** 重點裡講「拖累／拉抬 … 點」的句子，提到的個股必須是 facts 給的權值股名單；回傳寫錯的那幾點 */
