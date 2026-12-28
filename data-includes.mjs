@@ -24,7 +24,7 @@ const DATA = {
   "lib/store.ts": ["data/flow/**/*"],
   "lib/surgeSigs.ts": ["data/surge/**/*"],
   "lib/universe.ts": ["data/universe.json"],
-  "app/api/summary/route.ts": ["data/summary/**/*", "data/report/**/*", "data/world/**/*", "data/weekly/**/*"],
+  "app/api/summary/route.ts": ["data/summary/**/*", "data/world/**/*", "data/weekly/**/*"],
   "app/api/surge/route.ts": ["data/surge/**/*"],
 };
 

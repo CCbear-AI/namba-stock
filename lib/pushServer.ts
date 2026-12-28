@@ -27,7 +27,7 @@ async function loadSubs() {
 
 const seen = new Map<string, Set<string>>(); // 每台裝置已推過的（這個程序跑一天，記在記憶體就好）
 
-/** 不用判斷條件的通知（例如分點晚報）：推給有開這類提醒的每台裝置 */
+/** 不用判斷條件的通知（例如飆股晚報）：推給有開這類提醒的每台裝置 */
 export async function pushKind(kind: Rule["kind"], msg: { title: string; body: string; url: string; tag: string }) {
   if (!pushReady) return 0;
   let sent = 0;
