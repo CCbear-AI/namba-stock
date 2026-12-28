@@ -16,7 +16,7 @@ export type Rule = {
 };
 export type Fired = { t: number; ruleId: string; code?: string; msg: string; link: string };
 
-export const KIND_LABEL: Record<Rule["kind"], string> = { price: "到價", pct: "漲跌幅", limit: "漲跌停", insti: "法人買超", strategy: "選股策略", rvol: "RVOL 突破", stall: "爆量卡關", report: "分點晚報", wlreport: "自選收盤報告", weekly: "一週回顧", surge: "飆股晚報" };
+export const KIND_LABEL: Record<Rule["kind"], string> = { price: "到價", pct: "漲跌幅", limit: "漲跌停", insti: "法人買超", strategy: "選股策略", rvol: "RVOL 突破", stall: "爆量卡關", report: "分點晚報（已停用）", wlreport: "自選收盤報告", weekly: "一週回顧", surge: "飆股晚報" };
 
 export function describe(r: Rule) {
   const n = r.name ?? r.code ?? "";
@@ -28,7 +28,7 @@ export function describe(r: Rule) {
     case "strategy": return `選股策略「${r.label ?? (r.conds ?? []).map((c) => COND[c]?.label).join("＋")}」有新符合的股票`;
     case "rvol": return `自選股任一檔同時段 RVOL 當天第一次到 ${r.value} 倍`;
     case "stall": return "自選股出現爆量卡關（RVOL ≥ 2 倍，漲跌不到平常日波幅的三成）";
-    case "report": return "每個交易日晚上分點晚報寫好";
+    case "report": return "分點晚報已停用，不會再通知，可以刪除這條提醒";
     case "wlreport": return "每個交易日晚上自選群組的收盤報告整理好";
     case "weekly": return "每週六一週回顧寫好";
     case "surge": return "每個交易日晚上飆股晚報寫好";

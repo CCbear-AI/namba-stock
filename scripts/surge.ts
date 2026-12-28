@@ -2,7 +2,7 @@
 // 前 15 檔把訊號、法人、融資、大戶、分點、月營收、新聞與重大訊息交給學校 AI，每檔寫「為什麼漲、誰在買」和「要留意的風險」，
 // 最後再寫一段總評。存到 data/surge/日期.json，/surge 頁顯示；寫好推播給有開「飆股晚報」提醒的裝置。
 // 數字由程式算，AI 只負責寫文字。
-// 用法：npm run surge [-- --force 重寫] [-- --no-push 不推播] [-- --no-ai] [-- --backfill 20 回補過去名單] [-- --ai-past 回補名單補寫 AI]（daily-data workflow 分點晚報後跑）
+// 用法：npm run surge [-- --force 重寫] [-- --no-push 不推播] [-- --no-ai] [-- --backfill 20 回補過去名單] [-- --ai-past 回補名單補寫 AI]（daily-data workflow 掃完分點後跑）
 import fs from "node:fs";
 import path from "node:path";
 import { backtest, candidates, SIG, type SurgeDay, type SurgeItem } from "@/lib/surge";
