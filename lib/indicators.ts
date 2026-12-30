@@ -219,7 +219,7 @@ export const INDICATORS: Ind[] = [
     const dif = op(ema(close(b), f), ema(close(b), s), (x, y) => x - y), dea = ema(dif, g);
     return [{ name: "柱", data: op(dif, dea, (x, y) => (x - y) * 2), color: "", type: "hist" }, L("DIF", dif, "#e0b341"), L("DEA", dea, "#5aa9ff")];
   } },
-  { id: "rsi", name: "相對強弱指標", abbr: "RSI", cat: "動能與震盪", overlay: false, params: [6, 12], desc: "漲勢占總波動的比例，70 以上偏熱、30 以下偏冷", levels: [30, 70], calc: (b, p) => p.map((n, i) => L(`RSI${n}`, rsi(close(b), n), C[i])) },
+  { id: "rsi", name: "相對強弱指標", abbr: "RSI", cat: "動能與震盪", overlay: false, params: [6, 12], desc: "漲勢占總波動的比例，70 以上是強勢（不等於該賣）、30 以下偏弱", levels: [30, 70], calc: (b, p) => p.map((n, i) => L(`RSI${n}`, rsi(close(b), n), C[i])) },
   { id: "kd", name: "隨機指標", abbr: "KD", cat: "動能與震盪", overlay: false, params: [9, 3, 3], desc: "台灣常用的 KD（RSV 平滑）", levels: [20, 80], calc: (b, [n, k, d]) => {
     const h = highest(b.map((x) => x.high), n), l = lowest(b.map((x) => x.low), n);
     const K: V = [], D: V = []; let pk = 50, pd = 50;
@@ -398,7 +398,7 @@ export const INDICATORS: Ind[] = [
     ];
   } },
   { id: "wt", name: "波浪趨勢震盪", abbr: "WaveTrend", cat: "熱門腳本", overlay: false, params: [10, 21], labels: ["通道週期", "平均週期"],
-    desc: "WT1 與 WT2 交叉（紅點金叉、綠點死叉），在 −60 以下金叉、60 以上死叉較有參考價值（LazyBear 概念）", levels: [-60, 60], calc: (b, [n1, n2]) => {
+    desc: "WT1 與 WT2 交叉（紅點金叉、綠點死叉），60 以上是強勢（不等於該賣）、−60 以下偏弱（LazyBear 概念）", levels: [-60, 60], calc: (b, [n1, n2]) => {
     const ap = hlc3(b), esa = ema(ap, n1), d = ema(op(ap, esa, (x, y) => Math.abs(x - y)), n1);
     const wt1 = ema(ap.map((x, i) => (esa[i] == null || d[i] == null ? null : d[i] ? (x - esa[i]!) / (0.015 * d[i]!) : 0)), n2), wt2 = sma(wt1, 4);
     const diff = op(wt1, wt2, (x, y) => x - y);
@@ -508,7 +508,7 @@ export const INDICATORS: Ind[] = [
     return [{ name: "FVG", data: [], color: "", type: "shapes", shapes, hide: true }];
   } },
   { id: "smcpd", name: "SMC 溢價／折價區", abbr: "Premium/Discount", cat: "熱門腳本", overlay: true, params: [60], labels: ["回看幾根"],
-    desc: "最近 N 根的高低區間：上緣 5% 溢價區（偏貴）、中間平衡區、下緣 5% 折價區（偏便宜）", calc: (b, [n]) => {
+    desc: "最近 N 根的高低區間：上緣 5% 溢價區（強勢，不等於該賣）、中間平衡區、下緣 5% 折價區（弱勢，不等於便宜）", calc: (b, [n]) => {
     const seg = b.slice(-n); if (seg.length < 5) return [];
     const top = Math.max(...seg.map((x) => x.high)), bot = Math.min(...seg.map((x) => x.low)), i1 = b.length - seg.length;
     const at = (r: number) => bot + (top - bot) * r;

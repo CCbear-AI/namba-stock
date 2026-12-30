@@ -2,6 +2,8 @@
 // 技術指標選單：搜尋、分類、開關、改參數、一鍵套用「量價四步」
 import { useMemo, useState } from "react";
 import { CATS, INDICATORS, IND, FOUR_STEP, type IndSetting } from "@/lib/indicators";
+import { indicatorNote } from "@/lib/indicatorNotes";
+import Help from "@/components/Help";
 
 export const MAX_SUB = 4;
 
@@ -16,7 +18,7 @@ export default function IndicatorMenu({ value, onChange, onClose }: { value: Ind
 
   const hits = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? INDICATORS.filter((x) => `${x.name}${x.abbr}${x.desc}`.toLowerCase().includes(s)) : null;
+    return s ? INDICATORS.filter((x) => `${x.name}${x.abbr}${x.desc}${indicatorNote(x.id).tags.join("")}`.toLowerCase().includes(s)) : null;
   }, [q]);
 
   const toggle = (id: string) => {
@@ -32,6 +34,7 @@ export default function IndicatorMenu({ value, onChange, onClose }: { value: Ind
   const row = (id: string) => {
     const ind = IND[id];
     const cur = on.get(id);
+    const note = indicatorNote(id);
     const full = !cur && !ind.overlay && subCount >= MAX_SUB;
     return (
       <div key={id} className="px-3 py-2 rounded-lg hover:bg-panel-2">
@@ -39,6 +42,12 @@ export default function IndicatorMenu({ value, onChange, onClose }: { value: Ind
           <div className="flex-1 min-w-0">
             <div className="text-[13px]">{ind.name} <span className="mono text-text-2">{ind.abbr}{(cur?.params ?? ind.params).length ? `(${(cur?.params ?? ind.params).filter((v, i) => ind.optional == null || i < ind.optional || v > 0).join(", ")})` : ""}</span></div>
             <div className="sub truncate">{ind.overlay ? "疊圖" : "副圖"} · {ind.desc}</div>
+            {note.tags.length > 0 && (
+              <div className="sub mt-1 leading-relaxed">
+                {note.tags.map((t) => <span key={t} className={`mr-1.5 ${t === "強勢≠該賣" ? "chip" : "inline-block px-2 rounded-md border border-line whitespace-nowrap"}`}>{t}</span>)}
+                {note.text}
+              </div>
+            )}
           </div>
           {cur && ind.params.length > 0 && <button className="text-text-2 hover:text-text px-1" title="改參數" aria-label="改參數" onClick={() => setEdit(edit === id ? null : id)}>⚙</button>}
           <button
@@ -75,7 +84,13 @@ export default function IndicatorMenu({ value, onChange, onClose }: { value: Ind
 
   return (
     <div className="absolute right-3 top-12 z-20 w-[380px] max-w-[calc(100%-1.5rem)] max-h-[70vh] flex flex-col rounded-xl border border-line bg-[#101215]/98 backdrop-blur shadow-2xl">
-      <div className="flex items-center px-4 pt-3 pb-2 font-semibold">技術指標<button className="ml-auto text-text-2 hover:text-text" aria-label="關閉" onClick={onClose}>✕</button></div>
+      <div className="flex items-center px-4 pt-3 pb-2 font-semibold">技術指標
+        <Help label="實測標示說明">
+          標示來自 5 年日 K 實測（預設參數、隔天開盤買、抱 20 天，跟同一天其他股票的平均比）。
+          落後：出買訊時，波段漲幅通常已走掉 45% 以上。無效：買賣訊號之後的表現跟平均分不出差別。
+          強勢≠該賣：高檔賣訊之後反而較強。沒標示不代表有效；分 K 沒有測。
+        </Help>
+        <button className="ml-auto text-text-2 hover:text-text" aria-label="關閉" onClick={onClose}>✕</button></div>
       <div className="px-3"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋指標：RSI、乖離、布林、雲…" className="w-full bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-[13px] outline-none focus:border-[var(--gold)]" /></div>
       <div className="scroll-y flex-1 px-1 py-2">
         {!hits && (
