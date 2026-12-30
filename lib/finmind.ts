@@ -9,6 +9,7 @@ export async function fm(dataset: string, code: string, start: string): Promise<
     signal: AbortSignal.timeout(10_000),
   });
   const j = await r.json();
+  if (j.status === 402) throw new Error("FinMind 免費查詢次數暫時用完，請晚一點再看");
   if (j.status !== 200) throw new Error(j.msg || `FinMind ${dataset} ${j.status}`);
   return j.data;
 }
