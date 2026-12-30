@@ -45,6 +45,11 @@ function nearPrices(ls: Level[]) {
   ].map((l) => l.price));
 }
 type SrData = { levels: Level[]; summary: string; model: string; asOf: string; price: number; aiError?: string; pending?: boolean };
+/** 每一格（主圖、副圖）的上緣位置 */
+function topsOf(c: IChartApi) {
+  const hs = c.panes().map((p) => p.getHeight());
+  return hs.map((_, i) => hs.slice(0, i).reduce((a, b) => a + b, 0) + i);
+}
 const IND_KEY = "namba.inds";
 
 function loadInds(): IndSetting[] {
@@ -86,6 +91,9 @@ export default function KChart({
   const [paneTops, setPaneTops] = useState<number[]>([]);
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  /** 上次畫的是哪一份資料、哪個區間，用來判斷重畫時要不要保留使用者滑到的位置 */
+  const view = useRef<{ key: string; n: number; lastT: number } | null>(null);
   const chart = useRef<IChartApi | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
@@ -96,13 +104,17 @@ export default function KChart({
   // 指標設定存在瀏覽器；伺服器端沒有 localStorage，所以掛載後才讀
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (!compact) setIndsState(loadInds()); }, [compact]);
+  // 手機寬度放不下 130 根，K 棒會擠成細線，預設改看 3 個月
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (!compact && window.matchMedia("(max-width: 640px)").matches) setRange(66); }, [compact]);
   const setInds = (v: IndSetting[]) => { setIndsState(v); try { localStorage.setItem(IND_KEY, JSON.stringify(v)); } catch { /* */ } };
 
   const apiTf = tf === "mk" ? mk : tf;
   const intraday = tf === "1m" || tf === "mk";
   // 櫃買指數分 K 的量來自證交所每分鐘資料，給的是成交金額（百萬元），不是張數
   const volIsValue = code === "OTC" && intraday;
-  const { data, error } = usePoll<{ bars: Bar[] }>(`/api/candles?code=${encodeURIComponent(code)}&tf=${apiTf}`, intraday ? 30_000 : 60_000);
+  const candleUrl = `/api/candles?code=${encodeURIComponent(code)}&tf=${apiTf}`;
+  const { data, error, src } = usePoll<{ bars: Bar[] }>(candleUrl, intraday ? 30_000 : 60_000);
   // 分時/分K：時間加 8 小時，讓圖上顯示台灣時間
   const bars = useMemo(() => (data?.bars ?? []).map((b) => (intraday ? { ...b, time: b.time + 8 * 3600 } : b)), [data, intraday]);
   const hasVol = showVolume && bars.some((b) => b.volume > 0);
@@ -128,7 +140,15 @@ export default function KChart({
   const patterns = useMemo(() => (srOn && bars.length >= 30 ? doublePatterns(bars).patterns : []), [srOn, bars]);
   const drawn = useMemo(() => patterns.filter((p) => !p.hidden), [patterns]);
   const [extraSubs, setExtraSubs] = useState(0); // 副圖超過一個時，每多一個加高 90px
-  const fullH = full && typeof window !== "undefined" ? window.innerHeight - 110 : height + extraSubs * 90;
+  const [fullBoxH, setFullBoxH] = useState(0); // 全螢幕時圖的高度＝螢幕扣掉上方工具列（手機會折成好幾行，所以用量的）
+  const fullH = full && fullBoxH ? fullBoxH : height + extraSubs * 90;
+  useEffect(() => {
+    if (!full) return;
+    const f = () => { if (row.current) setFullBoxH(Math.max(220, window.innerHeight - row.current.offsetTop - 12)); };
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  });
 
   // 要畫的指標：分時只畫均價線；compact 只畫均線
   const active = useMemo(() => {
@@ -142,27 +162,34 @@ export default function KChart({
   const want = Math.max(0, subs.length - 1);
   if (!compact && want !== extraSubs) setExtraSubs(want);
 
-  // 建立圖表
+  // 建立圖表（只建一次；高度改變由 autoSize 跟著容器調整，不重建，圖才不會消失、位置也不會跑掉）
   useEffect(() => {
     if (!box.current) return;
     const c = createChart(box.current, {
-      height: fullH,
       layout: { background: { color: "#131519" }, textColor: "#9aa0a8", fontSize: 11, attributionLogo: false, panes: { separatorColor: "#262a31" } },
       grid: { vertLines: { visible: false }, horzLines: { visible: false } }, // 跟里長伯一樣不畫格線，畫面比較乾淨
       rightPriceScale: { borderColor: "#262a31" },
       timeScale: { borderColor: "#262a31", timeVisible: true, secondsVisible: false, rightOffset: 4 },
       crosshair: { mode: CrosshairMode.Normal },
+      // 手指在圖上直滑交給頁面捲動，橫滑才移動 K 線
+      handleScroll: { vertTouchDrag: false },
       autoSize: true,
     });
     chart.current = c;
     setChartApi(c);
-    return () => { c.remove(); chart.current = null; mainSeries.current = null; priceLines.current = []; setChartApi(null); setMainApi(null); };
-  }, [fullH]);
+    const ro = new ResizeObserver(() => requestAnimationFrame(() => { if (chart.current === c) setPaneTops(topsOf(c)); }));
+    ro.observe(box.current);
+    return () => { ro.disconnect(); view.current = null; c.remove(); chart.current = null; mainSeries.current = null; priceLines.current = []; setChartApi(null); setMainApi(null); };
+  }, []);
 
   // 畫資料
   useEffect(() => {
     const c = chart.current;
     if (!c || !bars.length) return;
+    // 同一份資料、同一個區間的重畫（定時更新、開關指標）要留在使用者正在看的位置
+    const key = `${src === candleUrl ? src : "stale"}|${range}`;
+    const was = view.current?.key === key ? view.current : null;
+    const seen = was ? c.timeScale().getVisibleLogicalRange() : null;
     for (const p of c.panes().slice().reverse()) for (const s of p.getSeries()) c.removeSeries(s);
     priceLines.current = [];
     hiSeries.current = null;
@@ -251,14 +278,19 @@ export default function KChart({
         return tf === "1mo" ? `${y}/${m}` : `${m}/${day}`;
       },
     } });
-    if (tf === "1m") ts.fitContent();
+    const len = bars.length;
+    const sawAll = was && seen && seen.from <= 0.5 && seen.to >= was.n - 1.5;
+    if (was && seen && !(tf === "1m" && sawAll)) {
+      // 看得到最新一根就跟著新 K 棒走；往回看時用時間對位，看的是同一段
+      const at = bars.findIndex((b) => b.time >= was.lastT);
+      const shift = seen.to >= was.n - 1 ? len - was.n : at < 0 ? 0 : at - (was.n - 1);
+      ts.setVisibleLogicalRange({ from: seen.from + shift, to: seen.to + shift });
+    } else if (tf === "1m") ts.fitContent();
     else ts.setVisibleLogicalRange({ from: Math.max(0, bars.length - (intraday ? 120 : range)), to: bars.length + 3 });
+    view.current = { key, n: len, lastT: bars[len - 1].time };
     // 副圖說明位置
-    requestAnimationFrame(() => {
-      const hs = c.panes().map((p) => p.getHeight());
-      setPaneTops(hs.map((_, i) => hs.slice(0, i).reduce((a, b) => a + b, 0) + i));
-    });
-  }, [bars, line, tf, range, hasVol, intraday, prev, computed, subs, code]);
+    requestAnimationFrame(() => { if (chart.current === c) setPaneTops(topsOf(c)); });
+  }, [bars, line, tf, range, hasVol, intraday, prev, computed, subs, code, src, candleUrl]);
 
   // 支撐壓力線：虛線，強度越高越粗越深；右邊價格軸保留價位標籤。
   // 型態（M 頭／W 底）不畫橫貫整張圖的線，只在價格軸標頸線／滿足價，形狀畫在下面的 SVG
@@ -279,7 +311,7 @@ export default function KChart({
       priceLines.current.push(s.createPriceLine({ price: p.neck, color: PAT_KIND_COLOR[p.kind], lineVisible: false, axisLabelVisible: true, title: "" }));
       if (p.broke >= 0 && !p.back) priceLines.current.push(s.createPriceLine({ price: p.target, color: PAT_KIND_COLOR[p.kind], lineVisible: false, axisLabelVisible: true, title: "" }));
     }
-  }, [levels, drawn, bars, line, computed]);
+  }, [levels, drawn, bars, line, computed, mainApi]);
 
   // 左側文字：離現價最近的上下各 2 個一直顯示，其他滑鼠移到線（區間）附近才出現
   const srTexts = useMemo(() => {
@@ -405,7 +437,7 @@ export default function KChart({
   const mainH = paneTops[1] ? paneTops[1] - 1 : fullH;
 
   return (
-    <div ref={wrap} className={`relative ${full ? "bg-[var(--bg)] p-3" : ""}`}>
+    <div ref={wrap} className={`relative ${full ? "bg-[var(--bg)] p-3 overflow-auto" : ""}`}>
       {(ownBar || !compact) && <div className={`flex flex-wrap items-center gap-1.5 ${compact ? "px-3 pt-2" : "px-4 pt-3"}`}>
         {ownBar && tfs.length > 1 && <div className="seg sm">
           {tfs.map((t) => toTF(t)).map((t) => <button key={t} className={tf === t ? "on" : ""} onClick={() => setTf(t)}>{TF_LABEL[t]}</button>)}
@@ -447,7 +479,7 @@ export default function KChart({
         </div>
       )}
       {srOn && <SRPanel data={levels} err={srState?.err} patterns={patterns} tf={TF_LABEL[tf]} onClose={() => setSr(false)} />}
-      <div className="relative flex">
+      <div ref={row} className="relative flex">
         {drawable && (
           <div className="flex flex-col gap-0.5 px-1 pt-1 border-r border-line shrink-0">
             {TOOLS.map((t) => (
