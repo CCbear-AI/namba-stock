@@ -2,7 +2,7 @@
 // 用法：npm run archive                 從 2021-12-27 抓到最近一個收盤日（可中斷，重跑會接著抓）
 //       npm run archive -- 2023-01-01   自訂起日
 // 輸出：archive/daily/年-月.json.br、archive/taiex.json、archive/events.json、archive/stocks.json、archive/report.json
-// 刻意放在 data/ 外面：網站的 API 會把 data/daily 整包帶上線，這裡只給 scripts/ 的回測讀（見 scripts/archive-lib.ts）
+// 刻意放在 data/ 外面：網站的 API 會把 data/daily 整包帶上線，這裡只給回測腳本與 /api/strategy 讀（見 lib/archive.ts）
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { brotliCompressSync, constants } from "node:zlib";
 import { ETFS } from "../lib/etfs";
