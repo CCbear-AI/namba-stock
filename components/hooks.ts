@@ -7,6 +7,7 @@ import { startPolling } from "./pollPace";
 export function usePoll<T>(url: string | null, interval = 0) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null); // data 是哪個網址抓來的（剛換網址時 data 還是舊的）
   useEffect(() => {
     if (!url) return;
     let stop = false;
@@ -14,7 +15,7 @@ export function usePoll<T>(url: string | null, interval = 0) {
       try {
         const r = await fetch(url, { cache: "no-store" });
         const j = await r.json();
-        if (!stop) { setData(j); setError(j?.error ?? null); }
+        if (!stop) { setData(j); setSrc(url); setError(j?.error ?? null); }
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }
@@ -24,7 +25,7 @@ export function usePoll<T>(url: string | null, interval = 0) {
     const end = startPolling(run, interval);
     return () => { stop = true; end(); };
   }, [url, interval]);
-  return { data, error };
+  return { data, error, src };
 }
 
 export type Scan = { time: number; open: boolean; rows: ScanRow[] };
