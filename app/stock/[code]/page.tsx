@@ -10,6 +10,7 @@ import Fundamental from "@/components/Fundamental";
 import Checkup from "@/components/Checkup";
 import NewsCard from "@/components/NewsCard";
 import Help from "@/components/Help";
+import EstCard from "@/components/estimates/EstCard";
 import StockEvents from "@/components/StockEvents";
 import { ChipsSummary, Branches } from "@/components/StockChips";
 import { usePoll, useRecent, useWatchlist } from "@/components/hooks";
@@ -116,6 +117,7 @@ export default function StockPage() {
         <div className="card-h">基本面 <Help>資料來源：證交所、櫃買中心、公開資訊觀測站（經 FinMind）。財報一季更新一次，月營收每月 10 日前公布。</Help></div>
         <Fundamental code={code} />
       </div>
+      <div id="estimates" className="scroll-mt-28 empty:hidden"><EstCard key={code} code={code} name={q?.n ?? ""} px={q ? q.price || q.prev : 0} /></div>
       {alert && q && <AlertDialog code={code} name={q.n} price={q.price} onClose={() => setAlert(false)} />}
     </div>
   );

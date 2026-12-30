@@ -46,7 +46,7 @@ function write(d: Data) {
 if (typeof window !== "undefined") window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) { cached = null; subs.forEach((f) => f()); } });
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
-function download(text: string, name: string) {
+export function download(text: string, name: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   a.download = name;
