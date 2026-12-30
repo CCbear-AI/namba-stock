@@ -48,7 +48,7 @@ type SrData = { levels: Level[]; summary: string; model: string; asOf: string; p
 const IND_KEY = "namba.inds";
 
 function loadInds(): IndSetting[] {
-  try { const v = JSON.parse(localStorage.getItem(IND_KEY) ?? "null"); if (Array.isArray(v) && v.every((x) => IND[x.id])) return v; } catch { /* */ }
+  try { const v = JSON.parse(localStorage.getItem(IND_KEY) ?? "null"); if (Array.isArray(v) && v.every((x) => IND[x.id])) return v.map((x) => ({ ...x, params: x.params.slice(0, IND[x.id].params.length) })); } catch { /* */ }
   return DEFAULT_INDS;
 }
 
