@@ -23,6 +23,7 @@ const NAV: Group[] = [
     { to: "/gainers", label: "漲幅排行", tip: "漲幅橫條、走勢預覽與多股比較" },
     { to: "/limits", label: "漲跌停", tip: "漲停、跌停與打開" },
   ] },
+  { label: "日曆", items: [{ to: "/calendar", label: "事件日曆", tip: "除權息、法說會、財報期限與處置股" }] },
   { label: "自選", items: [
     { to: "/watchlist", label: "自選股", tip: "自選群組、0050 權值股、創歷史新高、分點追蹤" },
     { to: "/alerts", label: "提醒", tip: "到價、漲跌幅、法人與策略提醒" },
