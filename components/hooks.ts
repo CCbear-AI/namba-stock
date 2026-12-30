@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { ScanRow } from "@/lib/scan";
 import { startPolling } from "./pollPace";
 
@@ -27,6 +27,16 @@ export function usePoll<T>(url: string | null, interval = 0) {
   }, [url, interval]);
   return { data, error, src };
 }
+
+/** 手機：直拿看寬度，橫拿看高度（橫拿時寬度跟小電腦差不多） */
+const PHONE_MQ = "(max-width: 640px), (pointer: coarse) and (max-height: 500px)";
+function useMedia(q: string) {
+  const sub = useCallback((cb: () => void) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); }, [q]);
+  return useSyncExternalStore(sub, () => window.matchMedia(q).matches, () => false);
+}
+export const usePhone = () => useMedia(PHONE_MQ);
+/** 主要用手指操作（手機、平板） */
+export const useCoarse = () => useMedia("(pointer: coarse)");
 
 export type Scan = { time: number; open: boolean; rows: ScanRow[] };
 /** 全市場掃描（盤中 30 秒更新） */
