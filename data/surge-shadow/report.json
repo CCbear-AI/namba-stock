@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29",
+ "updated": "2026-12-30",
  "from": "2026-12-24",
  "trainedTo": "2026-12-24",
  "days": 3,
@@ -13,9 +13,9 @@
   "avgWin": null,
   "avgLoss": null,
   "ex": null,
-  "pending": 29,
-  "limit": 0,
-  "repeat": 1,
+  "pending": 25,
+  "limit": 1,
+  "repeat": 4,
   "noTrade": 0
  },
  "orig": {
@@ -26,9 +26,9 @@
   "avgWin": null,
   "avgLoss": null,
   "ex": null,
-  "pending": 27,
+  "pending": 25,
   "limit": 0,
-  "repeat": 3,
+  "repeat": 5,
   "noTrade": 0
  }
 }
