@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { usePoll, useScan } from "@/components/hooks";
 import { NAME } from "@/components/StockPicker";
 import Help from "@/components/Help";
+import DispTag from "@/components/DispTag";
 import { cls, num, pct, price } from "@/components/fmt";
 import { isEtf, netSell, type Trade, type TradeKind } from "@/lib/portfolio";
 import { usePortfolio, type Portfolio } from "@/components/portfolio/store";
@@ -99,7 +100,7 @@ function Holdings({ held, mv, pf, guard, onTrade }: { held: Held[]; mv: number; 
         return (
           <div key={h.c} className="border-b border-line last:border-0">
             <button aria-expanded={on} onClick={() => setOpen(on ? null : h.c)} className="w-full text-left px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 items-center hover:bg-panel-2/60">
-              <span className="min-w-0"><span className="block truncate text-[15px]">{h.n}</span><span className="sub mono">{h.c}・{num(h.q)} 股</span></span>
+              <span className="min-w-0"><span className="block truncate text-[15px]">{h.n}</span><span className="sub mono">{h.c}・{num(h.q)} 股</span><DispTag code={h.c} /></span>
               <span className="text-right"><span className="block"><Money v={h.pnl} className="text-[15px]" /></span><span className={`mono text-[12px] ${cls(h.pnl)}`}>{h.px ? pct((h.pnl / h.cost) * 100) : "查無股價"}</span></span>
               <span className={`text-text-2 text-[10px] transition-transform ${on ? "rotate-180" : ""}`}>▼</span>
               <span className="col-span-3 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 sub mono">
