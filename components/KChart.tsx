@@ -5,7 +5,7 @@ import {
   createChart, createSeriesMarkers, CandlestickSeries, HistogramSeries, LineSeries, AreaSeries, LineStyle, CrosshairMode, TickMarkType,
   type IChartApi, type ISeriesApi, type Time, type SeriesType, type IPriceLine, type UTCTimestamp, type MouseEventParams, type Logical,
 } from "lightweight-charts";
-import { usePoll } from "./hooks";
+import { usePoll, usePhone } from "./hooks";
 import { price as fp, num, cls } from "./fmt";
 import { doublePatterns, type DoublePattern } from "@/lib/patterns";
 import { IND, INDICATORS, DEFAULT_INDS, OVU, OVD, type IndSetting, type Line } from "@/lib/indicators";
@@ -18,7 +18,16 @@ type TF = "1m" | "mk" | "1d" | "1wk" | "1mo";
 type MK = "1m" | "5m" | "15m" | "30m" | "60m";
 const TF_LABEL: Record<TF, string> = { "1m": "分時", mk: "分K", "1d": "日K", "1wk": "週K", "1mo": "月K" };
 const MK_LABEL: Record<MK, string> = { "1m": "1分", "5m": "5分", "15m": "15分", "30m": "30分", "60m": "60分" };
-const RANGES = [{ k: 66, l: "3個月" }, { k: 130, l: "6個月" }, { k: 250, l: "1年" }, { k: 500, l: "2年" }];
+// 區間按鈕：k 是要顯示幾根，一年約 250 根日 K、52 根週 K、12 根月 K，所以每種週期各一組
+type RangeTF = "1d" | "1wk" | "1mo";
+const RANGES: Record<RangeTF, { k: number; l: string }[]> = {
+  "1d": [{ k: 66, l: "3個月" }, { k: 130, l: "6個月" }, { k: 250, l: "1年" }, { k: 500, l: "2年" }],
+  "1wk": [{ k: 26, l: "6個月" }, { k: 52, l: "1年" }, { k: 104, l: "2年" }, { k: 260, l: "5年" }],
+  "1mo": [{ k: 24, l: "2年" }, { k: 60, l: "5年" }, { k: 120, l: "10年" }, { k: 180, l: "15年" }],
+};
+/** 沒選過區間時的預設；手機寬度放不下太多根，K 棒會擠成細線，所以看短一點 */
+const RANGE_DEF: Record<RangeTF, number> = { "1d": 130, "1wk": 104, "1mo": 120 };
+const RANGE_DEF_PHONE: Record<RangeTF, number> = { "1d": 66, "1wk": 52, "1mo": 60 };
 const UP = "#f0505a", DOWN = "#22b573";
 // 滑鼠移到的那根 K 棒改用較亮的顏色
 const UP_HI = "#ffb0b5", DOWN_HI = "#7df5c0";
@@ -73,7 +82,11 @@ export default function KChart({
   const tf = tfProp ? toTF(tfProp) : tfOwn;
   const ownBar = !tfProp; // 外層控制週期時，簡易模式不畫上方工具列
   const [mk, setMk] = useState<MK>("5m");
-  const [range, setRange] = useState(130);
+  const phone = usePhone();
+  const [picked, setPicked] = useState<Partial<Record<RangeTF, number>>>({});
+  const rtf: RangeTF = tf === "1wk" || tf === "1mo" ? tf : "1d";
+  const range = compact ? 130 : picked[rtf] ?? (phone ? RANGE_DEF_PHONE : RANGE_DEF)[rtf];
+  const [drawOpen, setDrawOpen] = useState(false); // 手機：畫線工具平常收起來
   const [lineOwn, setLine] = useState(false);
   const line = lineProp ?? lineOwn;
   const [sr, setSr] = useState(false);
@@ -104,9 +117,6 @@ export default function KChart({
   // 指標設定存在瀏覽器；伺服器端沒有 localStorage，所以掛載後才讀
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (!compact) setIndsState(loadInds()); }, [compact]);
-  // 手機寬度放不下 130 根，K 棒會擠成細線，預設改看 3 個月
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (!compact && window.matchMedia("(max-width: 640px)").matches) setRange(66); }, [compact]);
   const setInds = (v: IndSetting[]) => { setIndsState(v); try { localStorage.setItem(IND_KEY, JSON.stringify(v)); } catch { /* */ } };
 
   const apiTf = tf === "mk" ? mk : tf;
@@ -117,9 +127,11 @@ export default function KChart({
   const { data, error, src } = usePoll<{ bars: Bar[] }>(candleUrl, intraday ? 30_000 : 60_000);
   // 分時/分K：時間加 8 小時，讓圖上顯示台灣時間
   const bars = useMemo(() => (data?.bars ?? []).map((b) => (intraday ? { ...b, time: b.time + 8 * 3600 } : b)), [data, intraday]);
+  // 剛換股票或週期、新資料還沒到：手上仍是上一份資料，先藏起來（留著位置，版面才不會跳），不要讓人看錯
+  const stale = !!data && src !== candleUrl;
   const hasVol = showVolume && bars.some((b) => b.volume > 0);
   // 超級支撐壓力：伺服器端 AI 判讀（同一根 K 線只判讀一次）；M 頭／W 底在瀏覽器直接算
-  const srOn = sr && tf !== "1m";
+  const srOn = sr && tf !== "1m" && !stale;
   const lastT = data?.bars?.length ? data.bars[data.bars.length - 1].time : 0;
   const srKey = srOn && lastT ? `/api/levels?v=4&code=${encodeURIComponent(code)}&tf=${apiTf}&d=${intraday ? Math.floor(lastT / 1800) : lastT}` : null;
   const [sres, setSres] = useState<{ key: string; r?: SrData; err?: string } | null>(null);
@@ -432,40 +444,47 @@ export default function KChart({
     }
     return { p, v, lw };
   }, [bars, computed]);
+  const big = phone && !compact; // 手機：按鈕放大、圖示下面加文字
+  const seg = `seg sm${big ? " touch" : ""}`;
   const drawable = !compact && tf !== "1m";
+  const drawing = tool !== "select";
   const drawKey = `namba.draw.${code}.${apiTf}`;
   const mainH = paneTops[1] ? paneTops[1] - 1 : fullH;
 
   return (
     <div ref={wrap} className={`relative ${full ? "bg-[var(--bg)] p-3 overflow-auto" : ""}`}>
       {(ownBar || !compact) && <div className={`flex flex-wrap items-center gap-1.5 ${compact ? "px-3 pt-2" : "px-4 pt-3"}`}>
-        {ownBar && tfs.length > 1 && <div className="seg sm">
+        {ownBar && tfs.length > 1 && <div className={seg}>
           {tfs.map((t) => toTF(t)).map((t) => <button key={t} className={tf === t ? "on" : ""} onClick={() => setTf(t)}>{TF_LABEL[t]}</button>)}
         </div>}
-        {tf === "mk" && <div className="seg sm">{(Object.keys(MK_LABEL) as MK[]).map((m) => <button key={m} className={mk === m ? "on" : ""} onClick={() => setMk(m)}>{MK_LABEL[m]}</button>)}</div>}
+        {tf === "mk" && <div className={seg}>{(Object.keys(MK_LABEL) as MK[]).map((m) => <button key={m} className={mk === m ? "on" : ""} onClick={() => setMk(m)}>{MK_LABEL[m]}</button>)}</div>}
         {!intraday && !compact && (
-          <div className="seg sm">
-            {RANGES.map((r) => <button key={r.k} className={range === r.k ? "on" : ""} onClick={() => { setRange(r.k); chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - r.k), to: bars.length + 3 }); }}>{r.l}</button>)}
+          <div className={seg}>
+            {RANGES[rtf].map((r) => <button key={r.k} className={range === r.k ? "on" : ""} onClick={() => { setPicked({ ...picked, [rtf]: r.k }); chart.current?.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - r.k), to: bars.length + 3 }); }}>{r.l}</button>)}
           </div>
         )}
         <div className="flex-1" />
         {/* 工具圖示放同一組、不換行、用小尺寸，跟週期／區間同一列 */}
-        {!compact && <div className="flex items-center shrink-0">
+        {!compact && <div className={big ? "flex items-stretch w-full min-[641px]:w-auto" : "flex items-center shrink-0"}>
+            {/* 手機用兩指縮放，不放縮放按鈕，其他按鈕才夠大 */}
+            {!big && <>
             <IconBtn small title="縮小：看更長的區間" onClick={() => zoom(1.5)} d="M8 8m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M6 8h4M12 12l5 5" />
             <IconBtn small title="放大：看更細的區間" onClick={() => zoom(0.66)} d="M8 8m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M6 8h4M8 6v4M12 12l5 5" />
-            <IconBtn small title="回到最新（在圖上點兩下也可以）" onClick={() => chart.current?.timeScale().scrollToRealTime()} d="M4 10h10M10 5l5 5-5 5M17 4v12" />
+            </>}
+            <IconBtn small label={big ? "最新" : undefined} title="回到最新（在圖上點兩下也可以）" onClick={() => chart.current?.timeScale().scrollToRealTime()} d="M4 10h10M10 5l5 5-5 5M17 4v12" />
           {tf !== "1m" && <>
-            <IconBtn small title="超級支撐壓力：依這個週期的 K 線標出支撐與壓力價位" on={sr} onClick={() => setSr(!sr)} d="M10 2l1.8 4.6L16.5 8l-4.7 1.4L10 14l-1.8-4.6L3.5 8l4.7-1.4zM16 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
-            <IconBtn small title="改成折線（收盤價連線）" on={line} onClick={() => setLine(!line)} d="M3 15l4-5 3 3 7-8" />
-            <IconBtn small title={`技術指標：熱門腳本、均線、通道、動能、量能、波動…共 ${INDICATORS.length} 個`} on={menu} onClick={() => setMenu(!menu)} d="M3 16h14M4 13l3-4 3 2 3-5 3 3" />
+            <IconBtn small label={big ? "支撐壓力" : undefined} title="超級支撐壓力：依這個週期的 K 線標出支撐與壓力價位" on={sr} onClick={() => setSr(!sr)} d="M10 2l1.8 4.6L16.5 8l-4.7 1.4L10 14l-1.8-4.6L3.5 8l4.7-1.4zM16 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+            <IconBtn small label={big ? "折線" : undefined} title="改成折線（收盤價連線）" on={line} onClick={() => setLine(!line)} d="M3 15l4-5 3 3 7-8" />
+            <IconBtn small label={big ? "指標" : undefined} title={`技術指標：熱門腳本、均線、通道、動能、量能、波動…共 ${INDICATORS.length} 個`} on={menu} onClick={() => setMenu(!menu)} d="M3 16h14M4 13l3-4 3 2 3-5 3 3" />
           </>}
-          <IconBtn small title="把目前的圖存成圖片" onClick={saveImage} d="M10 3v10M6 9l4 4 4-4M4 16h12" />
-          <IconBtn small title="全螢幕" onClick={toggleFull} d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
+          <IconBtn small label={big ? "存圖" : undefined} title="把目前的圖存成圖片" onClick={saveImage} d="M10 3v10M6 9l4 4 4-4M4 16h12" />
+          <IconBtn small label={big ? "全螢幕" : undefined} title="全螢幕" onClick={toggleFull} d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
+          {big && drawable && <IconBtn small label="畫線" title="畫線工具" on={drawOpen || drawing} onClick={() => { if (drawing) setTool("select"); setDrawOpen(!drawOpen && !drawing); }} d="M4 16l1-4L14 3l3 3-9 9zM12 5l3 3" />}
         </div>}
         {compact && tf !== "1m" && <button className={`btn ${line ? "on" : ""}`} onClick={() => setLine(!line)}>折線</button>}
       </div>}
       {b && (
-        <div className="px-4 pt-2 text-[12px] mono flex flex-wrap gap-x-3 gap-y-0.5 text-text-2">
+        <div className={`px-4 pt-2 text-[12px] mono flex flex-wrap gap-x-3 gap-y-0.5 text-text-2 ${stale ? "invisible" : ""}`}>
           {/* 可換行（布林等指標多時才看得到全部）；每格數值寬度固定，滑鼠移動時不會因字數變化換行而讓圖跳動 */}
           <span className="whitespace-nowrap">{dateLabel}</span>
           {tf !== "1m" && <>
@@ -478,21 +497,22 @@ export default function KChart({
           {!line && computed.filter((x) => x.ind.overlay).flatMap((x) => x.lines.filter((l) => l.type !== "dots" && !l.hide).map((l) => <span key={x.s.id + l.name} className="whitespace-nowrap" style={{ color: l.color }}>{l.name} <span className="inline-block" style={W(widths.lw.get(x.s.id + l.name) ?? 1)}>{val(l.data[i])}</span></span>))}
         </div>
       )}
-      {srOn && <SRPanel data={levels} err={srState?.err} patterns={patterns} tf={TF_LABEL[tf]} onClose={() => setSr(false)} />}
+      {sr && tf !== "1m" && <SRPanel data={levels} err={srState?.err} patterns={patterns} tf={TF_LABEL[tf]} onClose={() => setSr(false)} />}
       <div ref={row} className="relative flex">
-        {drawable && (
-          <div className="flex flex-col gap-0.5 px-1 pt-1 border-r border-line shrink-0">
+        {drawable && (!big || drawOpen) && (
+          <div className={big ? "absolute inset-x-2 top-1 z-20 grid grid-cols-7 min-[641px]:grid-cols-[repeat(14,minmax(0,1fr))] rounded-xl border border-line bg-[#101215] p-1 shadow-2xl" : "flex flex-col gap-0.5 px-1 pt-1 border-r border-line shrink-0"}>
             {TOOLS.map((t) => (
-              <IconBtn key={t.k} title={t.title} on={tool === t.k} disabled={t.k === "pattern" && tf !== "1d"} onClick={() => setTool(tool === t.k ? "select" : t.k)} d={t.icon} small />
+              <IconBtn key={t.k} label={big ? t.short : undefined} title={t.title} on={tool === t.k} disabled={t.k === "pattern" && tf !== "1d"} onClick={() => { setTool(tool === t.k ? "select" : t.k); setDrawOpen(false); }} d={t.icon} small />
             ))}
-            <div className="h-px bg-line my-1" />
-            <IconBtn small title="磁吸：開啟後端點會吸到 K 棒的開高低收" on={magnet} onClick={() => setMagnet(!magnet)} d="M5 3v7a5 5 0 0 0 10 0V3M5 6h3M12 6h3" />
-            <IconBtn small title="隱藏全部畫線：暫時收起畫線，不會刪除" on={hidden} onClick={() => setHidden(!hidden)} d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6zM3 3l14 14" />
-            <IconBtn small title="鎖定畫線：鎖定後畫線不會被誤拖" on={locked} onClick={() => setLocked(!locked)} d="M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3" />
-            <IconBtn small title={drawCount ? `清除全部畫線（${drawCount} 條）` : "清除全部畫線：目前沒有畫線"} disabled={!drawCount} onClick={() => { try { localStorage.removeItem(drawKey); } catch { /* */ } setClearSig(Date.now()); }} d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />
+            {!big && <div className="h-px bg-line my-1" />}
+            <IconBtn small label={big ? "磁吸" : undefined} title="磁吸：開啟後端點會吸到 K 棒的開高低收" on={magnet} onClick={() => setMagnet(!magnet)} d="M5 3v7a5 5 0 0 0 10 0V3M5 6h3M12 6h3" />
+            <IconBtn small label={big ? "隱藏" : undefined} title="隱藏全部畫線：暫時收起畫線，不會刪除" on={hidden} onClick={() => setHidden(!hidden)} d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6zM3 3l14 14" />
+            <IconBtn small label={big ? "鎖定" : undefined} title="鎖定畫線：鎖定後畫線不會被誤拖" on={locked} onClick={() => setLocked(!locked)} d="M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3" />
+            <IconBtn small label={big ? "全清除" : undefined} title={drawCount ? `清除全部畫線（${drawCount} 條）` : "清除全部畫線：目前沒有畫線"} disabled={!drawCount} onClick={() => { try { localStorage.removeItem(drawKey); } catch { /* */ } setClearSig(Date.now()); }} d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />
           </div>
         )}
         <div className="relative flex-1 min-w-0">
+          <div className={stale ? "invisible" : ""}>
           <div ref={box} style={{ height: fullH }} className="w-full" onDoubleClick={() => chart.current?.timeScale().scrollToRealTime()} />
           {drawable && (
             <DrawLayer chart={chartApi} series={mainApi} bars={bars} storageKey={drawKey} tool={tool} setTool={setTool} magnet={magnet} hidden={hidden} locked={locked}
@@ -541,7 +561,8 @@ export default function KChart({
             <div key={k} className="absolute left-2 z-10 text-[11.5px] pointer-events-none whitespace-nowrap max-w-[70%] truncate"
               style={{ top, color: srTexts[k].color, textShadow: "0 0 3px #0b0d11, 0 0 3px #0b0d11" }}>{srTexts[k].text}</div>
           ))}
-          {!bars.length && <div className="absolute inset-0 flex items-center justify-center text-text-2 pointer-events-none">{error ? `資料暫時無法取得：${error}` : <span className="loading">K 線載入中…</span>}</div>}
+          </div>
+          {(!bars.length || stale) && <div className="absolute inset-0 flex items-center justify-center text-text-2 pointer-events-none">{error ? `資料暫時無法取得：${error}` : <span className="loading">K 線載入中…</span>}</div>}
         </div>
       </div>
       {menu && <IndicatorMenu value={inds} onChange={setInds} onClose={() => setMenu(false)} />}
@@ -549,11 +570,14 @@ export default function KChart({
   );
 }
 
-function IconBtn({ title, onClick, d, on, disabled, small }: { title: string; onClick: () => void; d: string; on?: boolean; disabled?: boolean; small?: boolean }) {
+/** label 有給時是手機版：按鈕放大、圖示下面加文字 */
+function IconBtn({ title, onClick, d, on, disabled, small, label }: { title: string; onClick: () => void; d: string; on?: boolean; disabled?: boolean; small?: boolean; label?: string }) {
+  const px = label ? 18 : small ? 15 : 16;
   return (
     <button title={title} aria-label={title} disabled={disabled} onClick={onClick}
-      className={`${small ? "w-7 h-7" : "w-8 h-8"} inline-flex items-center justify-center rounded-lg border ${on ? "border-[var(--gold)] text-[var(--gold-2)] bg-[#2a2416]" : "border-transparent text-text-2 hover:text-text hover:bg-panel-2"} ${disabled ? "opacity-30 pointer-events-none" : ""}`}>
-      <svg width={small ? 15 : 16} height={small ? 15 : 16} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+      className={`${label ? "flex-1 min-w-0 h-12 flex-col gap-0.5" : small ? "w-7 h-7" : "w-8 h-8"} inline-flex items-center justify-center rounded-lg border ${on ? "border-[var(--gold)] text-[var(--gold-2)] bg-[#2a2416]" : "border-transparent text-text-2 hover:text-text hover:bg-panel-2"} ${disabled ? "opacity-30 pointer-events-none" : ""}`}>
+      <svg width={px} height={px} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+      {label && <span className="text-[11px] leading-none whitespace-nowrap">{label}</span>}
     </button>
   );
 }
