@@ -88,7 +88,7 @@ export default function IndicatorMenu({ value, onChange, onClose }: { value: Ind
         <Help label="實測標示說明">
           標示來自 5 年日 K 實測（預設參數、隔天開盤買、抱 20 天，跟同一天其他股票的平均比）。
           落後：出買訊時，波段漲幅通常已走掉 45% 以上。無效：買賣訊號之後的表現跟平均分不出差別。
-          強勢≠該賣：高檔賣訊之後反而較強。沒標示不代表有效；分 K 沒有測。
+          強勢≠該賣：高檔賣訊之後反而較強。只看波動：能看之後波動大不大，不能判斷漲跌。沒標示不代表買訊有效；分 K 沒有測。
         </Help>
         <button className="ml-auto text-text-2 hover:text-text" aria-label="關閉" onClick={onClose}>✕</button></div>
       <div className="px-3"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋指標：RSI、乖離、布林、雲…" className="w-full bg-panel-2 border border-line rounded-lg px-3 py-1.5 text-[13px] outline-none focus:border-[var(--gold)]" /></div>

@@ -180,8 +180,8 @@ export const INDICATORS: Ind[] = [
   } },
   { id: "ichimoku", name: "一目均衡表", abbr: "Ichimoku", cat: "通道與帶狀", overlay: true, params: [9, 26, 52, 26], desc: "轉換線、基準線、雲帶與遲行線", calc: (b, [a, k, s, d]) => {
     const mid = (n: number) => op(highest(b.map((x) => x.high), n), lowest(b.map((x) => x.low), n), (x, y) => (x + y) / 2);
-    const conv = mid(a), base = mid(k), spanA = shift(op(conv, base, (x, y) => (x + y) / 2), d), spanB = shift(mid(s), d);
-    return [L("轉換線", conv, "#5aa9ff"), L("基準線", base, "#f06292"), L("先行A", spanA, "#22b573", "line", true), L("先行B", spanB, "#f0505a", "line", true), L("遲行線", shift(close(b), -d), "#9ccc65")];
+    const conv = mid(a), base = mid(k), k1 = d - 1, spanA = shift(op(conv, base, (x, y) => (x + y) / 2), k1), spanB = shift(mid(s), k1); // 位移 26 期含當根，所以是 25 根
+    return [L("轉換線", conv, "#5aa9ff"), L("基準線", base, "#f06292"), L("先行A", spanA, "#22b573", "line", true), L("先行B", spanB, "#f0505a", "line", true), L("遲行線", shift(close(b), -k1), "#9ccc65")];
   } },
 
   // 趨勢
@@ -194,7 +194,7 @@ export const INDICATORS: Ind[] = [
     const m = hl2(b);
     return [L("顎", shift(rma(m, j), js), "#5aa9ff"), L("齒", shift(rma(m, t), ts), "#f0505a"), L("唇", shift(rma(m, l), ls), "#22b573")];
   } },
-  { id: "vwap", name: "成交量加權均價", abbr: "VWAP", cat: "趨勢", overlay: true, params: [], desc: "每天從開盤累計的量價均價（分 K 用；日 K 以上為整段累計）", calc: (b) => {
+  { id: "vwap", name: "成交量加權均價", abbr: "VWAP", cat: "趨勢", overlay: true, params: [], desc: "每天從開盤累計的量價均價（分 K 用；日 K 以上從載入的第一根累計，數值會隨載入範圍改變，沒有固定意義）", calc: (b) => {
     let pv = 0, v = 0, day = -1;
     const intra = isIntraday(b);
     return [L("VWAP", b.map((x) => {
@@ -301,11 +301,11 @@ export const INDICATORS: Ind[] = [
   { id: "bop", name: "均勢指標", abbr: "BOP", cat: "動能與震盪", overlay: false, params: [], desc: "（收−開）÷（高−低）", levels: [0], calc: (b) => [{ name: "BOP", data: b.map((x) => (x.high > x.low ? (x.close - x.open) / (x.high - x.low) : 0)), color: "", type: "hist" }] },
   { id: "crsi", name: "康納相對強弱指標", abbr: "CRSI", cat: "動能與震盪", overlay: false, params: [3, 2, 100], desc: "RSI、連漲連跌 RSI 與漲幅百分位的平均", levels: [10, 90], calc: (b, [rn, sn, pn]) => {
     const c = close(b); const st: number[] = []; c.forEach((x, i) => { const p = i ? c[i - 1] : x; const s = i ? st[i - 1] : 0; st.push(x > p ? (s > 0 ? s + 1 : 1) : x < p ? (s < 0 ? s - 1 : -1) : 0); });
-    const r1 = rsi(c, rn), r2 = rsi(st, sn), roc1 = change(c);
+    const r1 = rsi(c, rn), r2 = rsi(st, sn), roc1: V = c.map((x, i) => (i ? x / c[i - 1] - 1 : null)); // 用漲跌幅，不是價差
     const pr = roc1.map((x, i) => { if (x == null || i < pn) return null; let k = 0; for (let j = i - pn; j < i; j++) if (roc1[j] != null && roc1[j]! < x) k++; return (k / pn) * 100; });
     return [L("CRSI", r1.map((x, i) => (x == null || r2[i] == null || pr[i] == null ? null : (x + r2[i]! + pr[i]!) / 3)), "#e0b341")];
   } },
-  { id: "smi", name: "SMI 遍歷指標", abbr: "SMI", cat: "動能與震盪", overlay: false, params: [20, 5, 5], desc: "收盤相對區間中點的雙重平滑", levels: [-40, 40], calc: (b, [n, s1, s2]) => {
+  { id: "smi", name: "隨機動量指數", abbr: "SMI", cat: "動能與震盪", overlay: false, params: [20, 5, 5], desc: "收盤相對區間中點的雙重平滑", levels: [-40, 40], calc: (b, [n, s1, s2]) => {
     const h = highest(b.map((x) => x.high), n), l = lowest(b.map((x) => x.low), n);
     const d = b.map((x, i) => (h[i] == null ? null : x.close - (h[i]! + l[i]!) / 2)), r = op(h, l, (x, y) => x - y);
     const s = op(ema(ema(d, s1), s2), ema(ema(r, s1), s2), (x, y) => (y ? (200 * x) / y : 0));
@@ -327,7 +327,7 @@ export const INDICATORS: Ind[] = [
     const t = sum(tr(b), n), h = highest(b.map((x) => x.high), n), l = lowest(b.map((x) => x.low), n);
     return [L("CHOP", t.map((x, i) => (x == null || h[i] == null || h[i] === l[i] ? null : (100 * Math.log10(x / (h[i]! - l[i]!))) / Math.log10(n))), "#e0b341")];
   } },
-  { id: "mi", name: "質量指標", abbr: "MI", cat: "趨勢強度", overlay: false, params: [10], desc: "高低區間擴張，常在反轉前升高", levels: [27], calc: (b, [n]) => { const r = b.map((x) => x.high - x.low), e1 = ema(r, 9), e2 = ema(e1, 9); return [L("MI", sum(op(e1, e2, (x, y) => (y ? x / y : 1)), n), "#e0b341")]; } },
+  { id: "mi", name: "質量指標", abbr: "MI", cat: "趨勢強度", overlay: false, params: [25], desc: "高低區間擴張；升破 27 再跌回 26.5 以下，傳統上視為可能反轉", levels: [27], calc: (b, [n]) => { const r = b.map((x) => x.high - x.low), e1 = ema(r, 9), e2 = ema(e1, 9); return [L("MI", sum(op(e1, e2, (x, y) => (y ? x / y : 1)), n), "#e0b341")]; } },
 
   // 量能
   { id: "rvol", name: "相對成交量", abbr: "RVOL", cat: "量能", overlay: false, params: [20, 2], desc: "今天的量是均量的幾倍（≥ 門檻標紅）", levels: [1], calc: (b, [n, k]) => {
@@ -335,11 +335,11 @@ export const INDICATORS: Ind[] = [
     const r = b.map((x, i) => (m[i] ? x.volume / m[i]! : null));
     return [{ name: "RVOL", data: r, color: "", type: "hist", dash: false }, L(`門檻 ${k}`, b.map(() => k), "#f2994a", "line", true)];
   } },
-  { id: "er", name: "推進效率", abbr: "ER", cat: "量能", overlay: false, params: [20, 2, 0.3], desc: "量有沒有換成推進：N 根淨移動 ÷ 總路徑", levels: [0.3], calc: (b, [n]) => {
+  { id: "er", name: "推進效率", abbr: "ER", cat: "量能", overlay: false, params: [20], desc: "量有沒有換成推進：N 根淨移動 ÷ 總路徑", levels: [0.3], calc: (b, [n]) => {
     const c = close(b);
     return [L("ER", c.map((x, i) => { if (i < n) return null; let path = 0; for (let j = i - n + 1; j <= i; j++) path += Math.abs(c[j] - c[j - 1]); return path ? Math.abs(x - c[i - n]) / path : 0; }), "#e0b341")];
   } },
-  { id: "abs", name: "吸收候選", abbr: "ABS", cat: "量能", overlay: true, params: [20, 2, 0.3, 20], desc: "爆量但漲跌不到平常波幅三成的 K 棒（有人在吸收）", calc: (b, [n, k, e]) => {
+  { id: "abs", name: "吸收候選", abbr: "ABS", cat: "量能", overlay: true, params: [20, 2, 0.3], desc: "爆量但漲跌不到平常波幅三成的 K 棒（有人在吸收）", calc: (b, [n, k, e]) => {
     const vm = shift(sma(b.map((x) => x.volume), n), 1), rm = shift(sma(b.map((x) => x.high - x.low), n), 1);
     return [L("吸收", b.map((x, i) => (vm[i] && rm[i] && x.volume >= k * vm[i]! && Math.abs(x.close - (i ? b[i - 1].close : x.open)) < e * rm[i]! ? x.high : null)), "#f2994a", "dots")];
   } },
@@ -357,14 +357,15 @@ export const INDICATORS: Ind[] = [
   { id: "obv", name: "能量潮", abbr: "OBV", cat: "量能", overlay: false, params: [], desc: "漲加量、跌減量的累計", calc: (b) => { let s = 0; return [L("OBV", b.map((x, i) => (s += i === 0 ? 0 : x.close > b[i - 1].close ? x.volume : x.close < b[i - 1].close ? -x.volume : 0)), "#e0b341")]; } },
   { id: "mfi", name: "資金流量指標", abbr: "MFI", cat: "量能", overlay: false, params: [14], desc: "含量的 RSI", levels: [20, 80], calc: (b, [n]) => {
     const tp = hlc3(b), mf = tp.map((x, i) => x! * b[i].volume);
-    const pos = mf.map((x, i) => (i && tp[i]! > tp[i - 1]! ? x : 0)), neg = mf.map((x, i) => (i && tp[i]! < tp[i - 1]! ? x : 0));
+    const dir = tp.map((x, i) => { const d = i ? x! - tp[i - 1]! : 0; return Math.abs(d) < 1e-9 * x! ? 0 : Math.sign(d); }); // 典型價沒變的日子不能被小數誤差算成漲跌
+    const pos = mf.map((x, i) => (dir[i] > 0 ? x : 0)), neg = mf.map((x, i) => (dir[i] < 0 ? x : 0));
     return [L("MFI", op(sum(pos, n), sum(neg, n), (p, q) => (q ? 100 - 100 / (1 + p / q) : 100)), "#e0b341")];
   } },
   { id: "cmf", name: "蔡金資金流量", abbr: "CMF", cat: "量能", overlay: false, params: [20], desc: "收在區間上緣且有量＝資金流入", levels: [0], calc: (b, [n]) => [L("CMF", op(sum(mfv(b), n), sum(b.map((x) => x.volume), n), (x, y) => (y ? x / y : 0)), "#e0b341")] },
   { id: "ad", name: "累積派發線", abbr: "A/D", cat: "量能", overlay: false, params: [], desc: "資金流量的累計", calc: (b) => { let s = 0; return [L("A/D", mfv(b).map((x) => (s += x!)), "#e0b341")]; } },
   { id: "cho", name: "蔡金擺動指標", abbr: "CHO", cat: "量能", overlay: false, params: [3, 10], desc: "A/D 的快慢 EMA 差", levels: [0], calc: (b, [f, s]) => { let acc = 0; const ad = mfv(b).map((x) => (acc += x!)); return [L("CHO", op(ema(ad, f), ema(ad, s), (x, y) => x - y), "#e0b341")]; } },
   { id: "efi", name: "Elder 強力指標", abbr: "EFI", cat: "量能", overlay: false, params: [13], desc: "價格變動 × 量", levels: [0], calc: (b, [n]) => [L("EFI", ema(b.map((x, i) => (i ? (x.close - b[i - 1].close) * x.volume : null)), n), "#e0b341")] },
-  { id: "eom", name: "簡易波動指標", abbr: "EOM", cat: "量能", overlay: false, params: [14, 10000], desc: "價格移動需要多少量", levels: [0], calc: (b, [n, d]) => [L("EOM", sma(b.map((x, i) => (i && x.volume && x.high > x.low ? (((x.high + x.low) / 2 - (b[i - 1].high + b[i - 1].low) / 2) * d * (x.high - x.low)) / x.volume : null)), n), "#e0b341")] },
+  { id: "eom", name: "簡易波動指標", abbr: "EOM", cat: "量能", overlay: false, params: [14, 10000], desc: "價格移動需要多少量", levels: [0], calc: (b, [n, d]) => [L("EOM", sma(b.map((x, i) => (!i ? null : x.volume && x.high > x.low ? (((x.high + x.low) / 2 - (b[i - 1].high + b[i - 1].low) / 2) * d * (x.high - x.low)) / x.volume : 0)), n), "#e0b341")] },
   { id: "pvt", name: "價量趨勢", abbr: "PVT", cat: "量能", overlay: false, params: [], desc: "漲跌幅 × 量的累計", calc: (b) => { let s = 0; return [L("PVT", b.map((x, i) => (s += i ? ((x.close - b[i - 1].close) / b[i - 1].close) * x.volume : 0)), "#e0b341")]; } },
   { id: "vo", name: "成交量擺動", abbr: "VO", cat: "量能", overlay: false, params: [5, 10], desc: "快慢均量差幾 %", levels: [0], calc: (b, [f, s]) => { const v = b.map((x) => x.volume); return [L("VO", op(ema(v, f), ema(v, s), (x, y) => (y ? ((x - y) / y) * 100 : 0)), "#e0b341")]; } },
   { id: "nv", name: "淨成交量", abbr: "NV", cat: "量能", overlay: false, params: [], desc: "收漲算買量、收跌算賣量", levels: [0], calc: (b) => [{ name: "NV", data: b.map((x, i) => (i === 0 ? 0 : x.close > b[i - 1].close ? x.volume : x.close < b[i - 1].close ? -x.volume : 0)), color: "", type: "hist" }] },
@@ -747,5 +748,5 @@ export const DEFAULT_INDS: IndSetting[] = [{ id: "ma", params: [5, 20, 60] }, { 
 /** 量價四步：RVOL → 推進效率 → 吸收候選 → POC */
 export const FOUR_STEP: IndSetting[] = [
   { id: "ma", params: [5, 20, 60] }, { id: "vol", params: [5, 20] },
-  { id: "rvol", params: [20, 2] }, { id: "er", params: [20, 2, 0.3] }, { id: "abs", params: [20, 2, 0.3, 20] }, { id: "poc", params: [100, 24, 70] },
+  { id: "rvol", params: [20, 2] }, { id: "er", params: [20] }, { id: "abs", params: [20, 2, 0.3] }, { id: "poc", params: [100, 24, 70] },
 ];
