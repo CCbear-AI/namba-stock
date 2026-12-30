@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 /** 會讀 data/ 的程式 → 它需要的資料 */
 const DATA = {
   "lib/adjust.ts": ["data/exright.json"],
+  "lib/archive.ts": ["archive/**/*", "data/daily/**/*", "data/exright.json"],
   "lib/bars.ts": ["data/daily/**/*", "data/sector-otc.json"],
   "lib/brokerCls.ts": ["data/broker-class.json"],
   "lib/brokerFlow.ts": ["data/universe.json"],
@@ -30,7 +31,7 @@ const DATA = {
 };
 
 // 看起來有讀 data/ 的程式（用來抓漏加進 DATA 表的）
-const READS_DATA = /["'`]data["'`]|["'`]data\//;
+const READS_DATA = /["'`](?:data|archive)["'`]|["'`](?:data|archive)\//;
 
 /** @returns {Record<string, string[]>} */
 export function dataIncludes(root = process.cwd()) {
@@ -91,7 +92,7 @@ export function dataTracing(root = process.cwd()) {
   const routes = routeList(root);
   const entries = fs.readdirSync(path.join(root, "data"), { withFileTypes: true }).map((e) => ({ name: e.name, dir: e.isDirectory() }));
   // data/ 底下某一項（檔案或資料夾）有沒有被這組 glob 用到
-  const used = (globs, e) => globs.some((g) => {
+  const used = (globs, e) => globs.filter((g) => g.startsWith("./data/")).some((g) => {
     const top = g.replace(/^\.\//, "").split("/")[1];
     if (!top.includes("*")) return top === e.name;
     const [pre, post] = top.split("*"); // 只會有一個 *，例如 sector-*.json

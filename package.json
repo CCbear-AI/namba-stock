@@ -34,6 +34,8 @@
     "exright": "tsx scripts/exright.ts",
     "calendar": "tsx scripts/calendar.ts",
     "ai-check": "tsx scripts/ai-check.ts"
+    "ai-check": "tsx scripts/ai-check.ts",
+    "portfolio-check": "tsx scripts/portfolio-check.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.10.3",
