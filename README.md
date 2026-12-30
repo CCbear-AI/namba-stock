@@ -15,7 +15,7 @@
 - `/stock/[code]` 個股：K 線（分時、1/5/15/30/60 分、日週月）、74 個技術指標、畫線工具、超級支撐壓力、五檔、外盤內盤、籌碼、主力分點
 - `/radar` 破頂雷達：上市以來新高、即將破頂、新低
 - `/pattern` 相似股：正在形成、歷史相似（之後 5／10／20 日統計）
-- `/screener` 選股器：24 個條件、2 個快速策略
+- `/screener` 選股器：價量籌碼與基本面條件、2 個快速策略
 - `/alerts` 提醒：到價、漲跌幅、漲跌停、法人買超、選股策略、RVOL、爆量卡關；網頁通知與背景推播
 - `/chips` 籌碼：大盤法人、期貨選擇權、買賣超排行、個股籌碼、主力分點
 - `/calendar` 事件日曆：除權息、法說會、財報期限、處置股（開始與恢復日、撮合間隔、預收款券）；個股頁、自選、漲跌停、飆股清單會標「處置」
@@ -27,6 +27,7 @@
 - 個股與加權 K 線：Yahoo Finance chart API；國際行情也是
 - 全市場日 K、三大法人、融資券、外資持股、借券、當沖：證交所／櫃買中心盤後資料 → `data/daily`、`data/chips`
 - 回測用長期日 K（近 5 年、含已下市櫃股票）、減資與面額變更、終止上市櫃名單：證交所／櫃買中心 → `archive/`（不部署，網站不會讀）
+- 全市場估值、財報關鍵數字（同業比較、選股器基本面條件）：證交所／櫃買中心開放資料 → `data/fin.json`；只有最新一季，每季另存 `data/finq` 累積歷史
 - 事件日曆：證交所／櫃買開放資料的除權息預告、處置、注意累計、休市日；法說會從每日重大訊息原文解析 → `data/calendar.json`（`npm run calendar`）
 - 類股指數日 K：證交所 MI_5MINS_INDEX → `data/sector-tse.json`；櫃買 sectinx → `data/sector-otc.json`
 - 期貨選擇權籌碼：期交所盤後 CSV → `data/futures.json`
@@ -39,6 +40,7 @@
 - `npm run market-history -- 2025-09-01` 回補日 K／籌碼（不帶日期＝補最近 14 天）
 - `npm run archive` 重建回測用長期日 K（依限速約 1.5～2 小時，可中斷接續；涵蓋範圍與缺漏見 `archive/report.json`）。回測腳本用 `scripts/archive-lib.ts` 的 `loadArchive()` 讀，之後的日子自動接 `data/daily`，平常不用重跑
 - `npm run futures`、`npm run tdcc`、`npm run ath`（`-- update` 只用最新日 K 更新）、`npm run volcurve`
+- `npm run fin` 更新全市場估值與財報（同業比較、選股器用）
 - `npm run flow-recorder` 盤中資金流記錄＋盤中動態＋背景推播（`-- --test 2` 不看時間跑 2 輪測試）
 
 ## 自動排程（GitHub Actions）

@@ -7,6 +7,8 @@ import StockPicker from "@/components/StockPicker";
 import AlertDialog from "@/components/AlertDialog";
 import ExportBtn from "@/components/ExportBtn";
 import Fundamental from "@/components/Fundamental";
+import Health from "@/components/Health";
+import Peers from "@/components/Peers";
 import Checkup from "@/components/Checkup";
 import NewsCard from "@/components/NewsCard";
 import Help from "@/components/Help";
@@ -116,6 +118,11 @@ export default function StockPage() {
       <div className="card">
         <div className="card-h">基本面 <Help>資料來源：證交所、櫃買中心、公開資訊觀測站（經 FinMind）。財報一季更新一次，月營收每月 10 日前公布。</Help></div>
         <Fundamental code={code} />
+        <Health code={code} bank={q?.ind === "金融保險"} />
+      </div>
+      <div className="card">
+        <div className="card-h">同業比較 <Help>跟同產業（或同族群）的上市櫃公司比估值與財務體質。資料來源：證交所、櫃買中心，每個交易日收盤後更新，財報一季更新一次。</Help></div>
+        <Peers code={code} />
       </div>
       <div id="estimates" className="scroll-mt-28 empty:hidden"><EstCard key={code} code={code} name={q?.n ?? ""} px={q ? q.price || q.prev : 0} /></div>
       {alert && q && <AlertDialog code={code} name={q.n} price={q.price} onClose={() => setAlert(false)} />}

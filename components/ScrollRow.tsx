@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from "react";
 export default function ScrollRow({ children, activeKey, className = "" }: { children: React.ReactNode; activeKey?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ l: false, r: false });
-  const check = () => { const e = ref.current; if (e) setEdge({ l: e.scrollLeft > 4, r: e.scrollLeft + e.clientWidth < e.scrollWidth - 4 }); };
+  const check = () => {
+    const e = ref.current;
+    if (!e) return;
+    // 沒變就不更新：不然每次重畫都換新物件，會自己觸發自己、一直重畫
+    const l = e.scrollLeft > 4, r = e.scrollLeft + e.clientWidth < e.scrollWidth - 4;
+    setEdge((o) => (o.l === l && o.r === r ? o : { l, r }));
+  };
   useEffect(() => {
     const e = ref.current;
     if (!e) return;

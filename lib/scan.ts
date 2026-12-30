@@ -3,6 +3,7 @@
 import { getDaily, getChips, getAth, lastIdx, type Series } from "./history";
 import { volFraction } from "./misStats";
 import { utStop, utSig } from "./indicators";
+import { getFin, type FinScan } from "./fin";
 import { vcp, type VcpBar, type VcpResult } from "./vcp";
 import { load as loadIndex } from "./indexHist";
 import type { Bar, Market, Row } from "./types";
@@ -26,6 +27,7 @@ export type ScanRow = Row & {
   c20: number[]; // 近 20 日收盤（含今天），畫小走勢
   ut: number; // UT Bot（日K、敏感度 1、ATR 10）今天：1＝買訊、-1＝賣訊、0＝沒有
   vcp: VcpResult | null; // VCP 波動收縮：state 1＝整理中、2＝今日放量突破
+  fin: FinScan | null; // 估值與財務體質（最近收盤、最新一季財報）
 };
 
 const avg = (a: number[]) => { let s = 0, k = 0; for (const v of a) if (!Number.isNaN(v)) { s += v; k++; } return k ? s / k : NaN; };
@@ -84,6 +86,7 @@ export function scan(m: Market): ScanRow[] {
 
   // 法人連買：從最新往回
   const lastChip = chips.at(-1);
+  const fin = getFin().scan;
   const rows = m.stocks.map((r): ScanRow => {
     const h: Series | undefined = s.get(r.c);
     const e = h ? lastIdx(h.c, end) : -1;
@@ -143,6 +146,7 @@ export function scan(m: Market): ScanRow[] {
       c20: withToday.slice(-20).map(r2),
       ut,
       vcp: vc,
+      fin: fin.get(r.c) ?? null,
     };
   });
   memo = { key, rows };

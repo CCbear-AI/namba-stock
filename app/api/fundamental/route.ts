@@ -1,24 +1,9 @@
 import { ETFS } from "@/lib/etfs";
+import { ago, fm } from "@/lib/finmind";
 
 // 個股基本面：估值（本益比/淨值比/殖利率）、月營收、季度獲利。資料來源 FinMind（證交所、櫃買、公開資訊觀測站整理）
 // 免金鑰每小時 300 次；有設 FINMIND_TOKEN 就帶上（600 次）。每檔結果快取 6 小時，自用夠
-const API = "https://api.finmindtrade.com/api/v4/data";
 const r2 = (v: number) => Math.round(v * 100) / 100;
-
-type Row = Record<string, string | number>;
-async function fm(dataset: string, code: string, start: string): Promise<Row[]> {
-  const token = process.env.FINMIND_TOKEN?.trim();
-  const r = await fetch(`${API}?dataset=${dataset}&data_id=${code}&start_date=${start}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    next: { revalidate: 6 * 3600 },
-    signal: AbortSignal.timeout(10_000),
-  });
-  const j = await r.json();
-  if (j.status !== 200) throw new Error(j.msg || `FinMind ${dataset} ${j.status}`);
-  return j.data;
-}
-
-const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
 
 export async function GET(req: Request) {
   const code = new URL(req.url).searchParams.get("code") ?? "";
