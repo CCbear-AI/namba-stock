@@ -22,7 +22,8 @@ const newHigh = (r: ScanRow, hi: number) => hi > 0 && r.vol > 0 && r.price >= hi
 const newLow = (r: ScanRow, lo: number) => lo > 0 && r.vol > 0 && r.price <= lo;
 const above = (p: number, ma: number) => ma > 0 && p > ma;
 
-export type Cond = { id: string; label: string; test: (r: ScanRow) => boolean };
+/** g: "fin"＝基本面條件（選股器另外分一頁） */
+export type Cond = { id: string; label: string; test: (r: ScanRow) => boolean; g?: "fin" };
 export const CONDS: Cond[] = [
   { id: "pct5", label: "漲幅 ≥ 5%", test: (r) => r.pct >= 5 },
   { id: "vr2", label: "量比 ≥ 2 倍", test: (r) => r.vr >= 2 },
@@ -53,6 +54,14 @@ export const CONDS: Cond[] = [
   { id: "lo60", label: "創 60 日新低", test: (r) => newLow(r, r.lo60) },
   { id: "lo120", label: "創半年新低（120 日）", test: (r) => newLow(r, r.lo120) },
   { id: "atl", label: "創歷史新低", test: (r) => r.atl > 0 && r.vol > 0 && r.price < r.atl },
+  { id: "pelow", g: "fin", label: "本益比低於同業中位數", test: (r) => r.fin?.per != null && r.fin.perMed != null && r.fin.per < r.fin.perMed },
+  { id: "pe15", g: "fin", label: "本益比 ≤ 15", test: (r) => r.fin?.per != null && r.fin.per <= 15 },
+  { id: "pb1", g: "fin", label: "股價淨值比 ≤ 1", test: (r) => r.fin?.pbr != null && r.fin.pbr <= 1 },
+  { id: "yld5", g: "fin", label: "殖利率 ≥ 5%", test: (r) => (r.fin?.yld ?? 0) >= 5 },
+  { id: "profit", g: "fin", label: "近四季有獲利", test: (r) => r.fin?.per != null },
+  { id: "roe10", g: "fin", label: "ROE ≥ 10%", test: (r) => (r.fin?.roe ?? 0) >= 10 },
+  { id: "roe15", g: "fin", label: "ROE ≥ 15%", test: (r) => (r.fin?.roe ?? 0) >= 15 },
+  { id: "debt50", g: "fin", label: "負債比 ≤ 50%", test: (r) => r.ind !== "金融保險" && r.fin?.debt != null && r.fin.debt <= 50 },
 ];
 export const COND = Object.fromEntries(CONDS.map((c) => [c.id, c]));
 

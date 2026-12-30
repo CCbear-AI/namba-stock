@@ -15,6 +15,7 @@ const DATA = {
   "lib/brokerScore.ts": ["data/universe.json"],
   "lib/brokers.ts": ["data/brokers/**/*", "data/universe.json"],
   "lib/checkupStore.ts": ["data/checkup/**/*"],
+  "lib/fin.ts": ["data/fin.json"],
   "lib/history.ts": ["data/daily/**/*", "data/chips/**/*", "data/ath.json", "data/tdcc/**/*", "data/futures.json"],
   "lib/indexHist.ts": ["data/sector-*.json"],
   "lib/misStats.ts": ["data/volcurve.json"],

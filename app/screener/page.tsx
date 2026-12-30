@@ -7,7 +7,7 @@ import { useRules } from "@/components/alerts";
 import { cls, pct, price, num, hm } from "@/components/fmt";
 import { CONDS, COND, STRATEGIES, matchAll, hiTag } from "@/lib/conditions";
 import Help, { Term } from "@/components/Help";
-import { VR_HELP, SCREENER_HELP, COND_HELP } from "@/components/glossary";
+import { VR_HELP, SCREENER_HELP, COND_HELP, FIN_COND_HELP } from "@/components/glossary";
 
 type Rank = { error?: string; date: string; rows: { c: string; pctile: number; conc: number; tags: string[] }[]; skip: { c: string; conc: number; tags: string[] }[] };
 const CONC_HELP = "收盤後的分點排序：前五大賣家（賣超最多的 5 家分點）合計佔當天成交量，先扣掉規模、漲跌、波動、位置、量能等 11 個價量因素，再看在全市場同一天排第幾個百分位（越高＝賣方越集中，常是大戶在出）。短線漲多（近 5 日漲 10% 以上或近 20 日漲 25% 以上）的不排序、排在最後；高波動（近 20 日波動在全市場前 25%）只提醒。成交值太小的股票沒有分點資料。只幫你排先後，不是買賣建議。";
@@ -25,6 +25,7 @@ function Screener() {
   const wl = useWatchlist();
   const { rules, add, remove } = useRules();
   const [conds, setConds] = useState<string[]>(sp.get("c")?.split(",").filter((c) => COND[c]) ?? STRATEGIES[0].conds);
+  const [tab, setTab] = useState<"" | "fin">("");
   const [multi, setMulti] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => r.vol > 0), [data]);
@@ -52,6 +53,7 @@ function Screener() {
     const v = (c: string) => { const x = rk.get(c); return !x ? -2 : x.pctile ?? -1; };
     return [...hits].sort((a, b) => v(b.c) - v(a.c));
   }, [hits, sort, rank, rk, col]);
+  const showFin = conds.some((c) => COND[c]?.g === "fin");
   const showVcp = conds.includes("vcpbrk") || conds.includes("vcpset");
   const strategy = STRATEGIES.find((s) => s.conds.length === conds.length && s.conds.every((c) => conds.includes(c)));
   const toggle = (id: string) => setConds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
@@ -59,16 +61,23 @@ function Screener() {
   const alertRule = rules.find((r) => r.kind === "strategy" && [...(r.conds ?? [])].sort().join(",") === key);
 
   return (
-    <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_1fr]">
+    <div className="grid gap-3 grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
       <div className="card self-start lg:sticky lg:top-28 flex flex-col max-h-[calc(100vh-8rem)]">
         <div className="card-h text-[16px]">條件選股</div>
         <div className="px-4 sub">快速策略</div>
         <div className="grid grid-cols-2 gap-2 p-4 pt-2">
           {STRATEGIES.map((s) => <button key={s.id} className={`btn justify-center ${strategy?.id === s.id ? "on" : ""}`} onClick={() => setConds(s.conds)}>{s.label}</button>)}
         </div>
-        <div className="px-4 flex items-center sub">篩選條件（全部符合）<Help>{SCREENER_HELP}</Help><button className="ml-auto text-[var(--gold)]" onClick={() => setConds([])}>清除</button></div>
+        <div className="px-4 flex items-center sub">篩選條件（全部符合）<Help>{tab === "fin" ? FIN_COND_HELP : SCREENER_HELP}</Help><button className="ml-auto text-[var(--gold)]" onClick={() => setConds([])}>清除</button></div>
+        <div className="px-4 pt-2"><div className="seg w-full" role="group" aria-label="條件分類">
+          {([["", "價量籌碼"], ["fin", "基本面"]] as const).map(([k, l]) => {
+            const n = conds.filter((c) => (COND[c]?.g ?? "") === k).length;
+            return <button key={l} aria-pressed={tab === k} className={`flex-1 max-sm:min-h-10 ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{n > 0 && <span className="mono"> · {n}</span>}</button>;
+          })}
+        </div></div>
+        {tab === "fin" && <div className="px-4 pt-2 sub leading-relaxed">用來篩公司體質，還沒回測過，不是買進訊號。</div>}
         <div className="scroll-y flex-1 px-2 py-1">
-          {CONDS.map((c) => (
+          {CONDS.filter((c) => (c.g ?? "") === tab).map((c) => (
             <label key={c.id} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-panel-2 cursor-pointer">
               <input type="checkbox" checked={conds.includes(c.id)} onChange={() => toggle(c.id)} className="accent-[var(--gold)] w-4 h-4" />
               <span className="flex-1 text-[13px]">{COND_HELP[c.id] ? <Term tip={COND_HELP[c.id]}>{c.label}</Term> : c.label}</span>
@@ -109,7 +118,7 @@ function Screener() {
               return <th key={k} className="cursor-pointer select-none whitespace-nowrap" aria-sort={on ? (col.asc ? "ascending" : "descending") : "none"} onClick={() => sortBy(k)} title="點一下排序（再點一次反向）">
                 {k === "vr" ? <Term tip={VR_HELP}>{l}</Term> : l}<span className={on ? "text-[var(--gold)]" : "opacity-30"}>{on ? (col.asc ? " ▲" : " ▼") : " ↕"}</span>
               </th>;
-            })}<th>均線 / 新高</th>{showVcp && <th className="whitespace-nowrap"><Term tip="樞紐點＝最後一段（前 25 天）最高價；三段＝前 75 天每 25 天的回檔深度（舊→新）；量縮＝10 日均量 ÷ 50 日均量；突破量＝今日量 ÷ 50 日均量">VCP</Term></th>}{sort === "conc" && <th>賣方集中度</th>}<th>操作</th></tr></thead>
+            })}{showFin && <><th>本益比</th><th className="whitespace-nowrap"><Term tip="同產業有獲利公司的本益比中位數">同業中位</Term></th><th>淨值比</th><th>殖利率</th><th>ROE</th><th>負債比</th></>}<th>均線 / 新高</th>{showVcp && <th className="whitespace-nowrap"><Term tip="樞紐點＝最後一段（前 25 天）最高價；三段＝前 75 天每 25 天的回檔深度（舊→新）；量縮＝10 日均量 ÷ 50 日均量；突破量＝今日量 ÷ 50 日均量">VCP</Term></th>}{sort === "conc" && <th>賣方集中度</th>}<th>操作</th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.c} className="click" onClick={() => (multi ? setSel((s) => (s.includes(r.c) ? s.filter((x) => x !== r.c) : [...s, r.c])) : router.push(`/stock/${r.c}`))}>
@@ -121,6 +130,10 @@ function Screener() {
                   <td className="mono">{num(r.vol)}</td>
                   <td className="mono">{r.fDays > 0 ? `${r.fDays} 日` : "—"}</td>
                   <td className="mono">{r.tDays > 0 ? `${r.tDays} 日` : "—"}</td>
+                  {showFin && <>
+                    <td className="mono">{r.fin?.per?.toFixed(1) ?? "—"}</td><td className="mono text-text-2">{r.fin?.perMed?.toFixed(1) ?? "—"}</td><td className="mono">{r.fin?.pbr?.toFixed(2) ?? "—"}</td>
+                    {[r.fin?.yld, r.fin?.roe, r.fin?.debt].map((v, i) => <td key={i} className="mono">{v == null ? "—" : `${v.toFixed(1)}%`}</td>)}
+                  </>}
                   <td>{hiTag(r) || "—"}</td>
                   {showVcp && <td className="mono whitespace-nowrap text-[12px]">{r.vcp ? <>
                     樞紐 {price(r.vcp.pivot)}{r.vcp.state === 1 && <span className="sub">（差 {((r.vcp.pivot / r.price - 1) * 100).toFixed(1)}%）</span>}
