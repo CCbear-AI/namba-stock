@@ -12,6 +12,8 @@ import Peers from "@/components/Peers";
 import Checkup from "@/components/Checkup";
 import NewsCard from "@/components/NewsCard";
 import Help from "@/components/Help";
+import EstCard from "@/components/estimates/EstCard";
+import StockEvents from "@/components/StockEvents";
 import { ChipsSummary, Branches } from "@/components/StockChips";
 import { usePoll, useRecent, useWatchlist } from "@/components/hooks";
 import { cls, pct, price, num, hm } from "@/components/fmt";
@@ -71,6 +73,7 @@ export default function StockPage() {
             <ExportBtn name={`${code}${q?.n ?? ""}`} target={() => document.getElementById("stock-area")} />
             <button className={`btn ${wl.has(code) ? "on" : "gold"}`} onClick={() => wl.toggle(code)}>{wl.has(code) ? "✓ 已加入自選" : "☆ 加入自選"}</button>
             <button className="btn" onClick={() => setAlert(true)} disabled={!q}>🔔 設定提醒</button>
+            <Link className="btn" href={`/portfolio?add=${code}`}>記一筆</Link>
           </span>
         </div>
         {q && q.price > 0 && (
@@ -87,6 +90,7 @@ export default function StockPage() {
             {q.row && <span>市值 <span className="text-text">{num(q.row.cap)} 億</span></span>}
           </div>
         )}
+        <StockEvents code={code} />
         {(error || q?.error) && <div className="sub mt-2">{q?.error ?? error}</div>}
       </div>
 
@@ -120,6 +124,7 @@ export default function StockPage() {
         <div className="card-h">同業比較 <Help>跟同產業（或同族群）的上市櫃公司比估值與財務體質。資料來源：證交所、櫃買中心，每個交易日收盤後更新，財報一季更新一次。</Help></div>
         <Peers code={code} />
       </div>
+      <div id="estimates" className="scroll-mt-28 empty:hidden"><EstCard key={code} code={code} name={q?.n ?? ""} px={q ? q.price || q.prev : 0} /></div>
       {alert && q && <AlertDialog code={code} name={q.n} price={q.price} onClose={() => setAlert(false)} />}
     </div>
   );

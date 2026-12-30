@@ -23,8 +23,11 @@ const NAV: Group[] = [
     { to: "/gainers", label: "漲幅排行", tip: "漲幅橫條、走勢預覽與多股比較" },
     { to: "/limits", label: "漲跌停", tip: "漲停、跌停與打開" },
   ] },
+  { label: "日曆", items: [{ to: "/calendar", label: "事件日曆", tip: "除權息、法說會、財報期限與處置股" }] },
   { label: "自選", items: [
     { to: "/watchlist", label: "自選股", tip: "自選群組、0050 權值股、創歷史新高、分點追蹤" },
+    { to: "/portfolio", label: "我的持股", tip: "記下買賣，看成本、損益、族群集中度與自己的真實勝率（只存在這台裝置）" },
+    { to: "/estimates", label: "法人預估", tip: "手動記下 EPS 預估與目標價，自動算上下修、預估本益比（只存在這台裝置）" },
     { to: "/alerts", label: "提醒", tip: "到價、漲跌幅、法人與策略提醒" },
   ] },
   { label: "個股", items: [{ to: "/stock/2330", label: "個股", tip: "K 線、五檔、分時明細、籌碼" }] },

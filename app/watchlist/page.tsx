@@ -13,6 +13,7 @@ import { useSparks } from "@/components/useSparks";
 import { builtinCodes } from "@/components/scopes";
 import type { ScanRow } from "@/lib/scan";
 import Help from "@/components/Help";
+import DispTag from "@/components/DispTag";
 import BrokerTrack from "@/components/BrokerTrack";
 import WlReport from "@/components/WlReport";
 import { useTrack } from "@/components/brokerUi";
@@ -121,7 +122,7 @@ function Watchlist() {
                   <tr key={r.c} className="click" draggable={sort === "custom" && !isBuiltin}
                     onDragStart={() => (drag.current = i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag.current != null) move(drag.current, i); drag.current = null; }}
                     onClick={() => router.push(`/stock/${r.c}`)}>
-                    <td>{sort === "custom" && !isBuiltin && <span className="text-dim mr-1 cursor-grab" title="拖曳調整順序">⋮⋮</span>}<span className="mono text-text-2 mr-2">{r.c}</span>{r.n}</td>
+                    <td>{sort === "custom" && !isBuiltin && <span className="text-dim mr-1 cursor-grab" title="拖曳調整順序">⋮⋮</span>}<span className="mono text-text-2 mr-2">{r.c}</span>{r.n}<DispTag code={r.c} /></td>
                     <td><Spark data={sparks[r.c] ?? []} base={r.prev} /></td>
                     <td><Spark data={r.c20} /></td>
                     <td className={`mono ${cls(r.chg)}`}>{price(r.price)}</td>

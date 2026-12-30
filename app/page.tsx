@@ -14,6 +14,7 @@ import type { Market } from "@/lib/types";
 import type { ScanRow } from "@/lib/scan";
 import type { FlowEvent } from "@/lib/flow";
 import Help, { Term } from "@/components/Help";
+import DispTag from "@/components/DispTag";
 import Highlight from "@/components/Highlight";
 import WorldFocus from "@/components/WorldFocus";
 import WeeklyReview from "@/components/WeeklyReview";
@@ -93,7 +94,7 @@ export default function Home() {
           {watch.map((r) => (
             <div key={r.c} className="group flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-panel-2">
               <Link href={`/stock/${r.c}`} className="flex flex-1 items-center gap-3 min-w-0">
-                <span className="flex-1 min-w-0 truncate"><span className="mono text-[11px] text-text-2 mr-1.5">{r.c}</span>{r.n}</span>
+                <span className="flex-1 min-w-0 truncate"><span className="mono text-[11px] text-text-2 mr-1.5">{r.c}</span>{r.n}<DispTag code={r.c} /></span>
                 <span className="hidden @[250px]:block shrink-0"><Spark data={sparks[r.c] ?? []} base={r.prev} w={76} h={24} /></span>
                 <PriceCell r={r} />
               </Link>

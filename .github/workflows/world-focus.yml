@@ -43,6 +43,11 @@ jobs:
         env:
           IAI_API_KEY: ${{ secrets.IAI_API_KEY }}
         run: npm run ai-check
+      - name: 事件日曆
+        # 前一晚公布的處置股、早上放出的重大訊息（法說會），開盤前更新；不需要 AI
+        continue-on-error: true
+        timeout-minutes: 10
+        run: npm run calendar
       - name: 國際焦點
         if: steps.aicheck.outputs.ok == 'true'
         continue-on-error: true
@@ -50,12 +55,12 @@ jobs:
           IAI_API_KEY: ${{ secrets.IAI_API_KEY }}
           IAI_MODEL: ${{ vars.IAI_MODEL }}
         run: npm run world-focus
-      - name: 存檔（國際焦點）
+      - name: 存檔（國際焦點、事件日曆）
         id: save1
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/world
+          git add data/world data/calendar.json
           if git diff --cached --quiet; then echo "沒有變更"; exit 0; fi
           git commit -m "國際焦點 $(TZ=Asia/Taipei date +%F)"
           # 網路偶爾斷（11/9 16:30 Could not resolve host）：失敗等 30 秒重試，最多 5 次

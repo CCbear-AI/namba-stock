@@ -33,7 +33,10 @@
     "surge-walkforward": "tsx scripts/surge-walkforward.ts",
     "fin": "tsx scripts/fin.ts",
     "exright": "tsx scripts/exright.ts",
-    "ai-check": "tsx scripts/ai-check.ts"
+    "calendar": "tsx scripts/calendar.ts",
+    "ai-check": "tsx scripts/ai-check.ts",
+    "portfolio-check": "tsx scripts/portfolio-check.ts",
+    "estimates-check": "tsx scripts/estimates-check.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.10.3",

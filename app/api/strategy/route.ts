@@ -1,6 +1,5 @@
 import { chat, parseJson, aiReady } from "@/lib/ai";
 import { backtest, normalize, type Spec } from "@/lib/strategy";
-import { getBars } from "@/lib/bars";
 import { INDUSTRY } from "@/lib/industries";
 import { THEMES } from "@/lib/themes";
 
@@ -40,11 +39,6 @@ hold.max：最多同時持有幾檔（沒說用 10；指定個股時用檔數）
 使用者沒講出場時，自己補「虧10%停損＋最多抱20天」並寫進 assume。用不到的欄位不要寫。
 本益比、營收、EPS、新聞、PTT、分點等資料這裡沒有 → 寫進 unsupported，其餘照做。`;
 
-async function bench(): Promise<Map<string, number>> {
-  const bars = await getBars("0050", "1d");
-  return new Map(bars.map((b) => [new Date((b.time + 8 * 3600) * 1000).toISOString().slice(0, 10), b.close]));
-}
-
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { text?: string; prev?: Spec; spec?: Spec; watchlist?: string[] };
   const watchlist = (body.watchlist ?? []).filter((c) => /^\d{4,6}[A-Z]?$/.test(c)).slice(0, 200);
@@ -72,7 +66,6 @@ export async function POST(req: Request) {
       return Response.json({ spec, reply, error: `${miss}AI 沒有抓到可以回測的進場條件。請用價格、均線、新高新低、漲跌幅、成交量或法人連買賣來描述「什麼時候買」` }, { status: 422 });
     }
   }
-  const b = await bench().catch(() => undefined);
-  const result = backtest(spec, { watchlist, bench: b });
+  const result = backtest(spec, { watchlist });
   return Response.json({ spec, result, reply });
 }
