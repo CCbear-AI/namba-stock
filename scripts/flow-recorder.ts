@@ -2,7 +2,7 @@
 // 用法：npm run flow-recorder                 （正式：等到開盤、收盤後結束）
 //       npm run flow-recorder -- --test 3      （測試：不管時間，跑 3 輪就結束）
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { getQuotes, ch, type Quote } from "../lib/mis";
+import { getQuotes, quoteStats, ch, type Quote } from "../lib/mis";
 import { updateStock, makePoint, type StockFlow, type FlowDay } from "../lib/flow";
 import { hasSupabase, saveFlowDayRemote } from "../lib/store";
 import { Tracker } from "../lib/tracker";
@@ -55,14 +55,16 @@ async function main() {
     while (minutes(tw()) < 9 * 60) await sleep(10_000);
   }
 
+  let dateChecked = false;
   for (let round = 1; ; round++) {
     const now = tw();
     if (!testRounds && minutes(now) > 13 * 60 + 31) break;
     const started = Date.now();
     const [list, io] = await Promise.all([getQuotes(chs), yahooInOut(universe).catch(() => new Map<string, InOut>())]);
     for (const [c, v] of io) lastIO.set(c, v);
-    // 假日：報價日期不是今天就結束
-    if (round === 1 && list.length && !testRounds) {
+    // 假日：報價日期不是今天就結束（第一輪可能整輪沒抓到，所以看第一次有報價的那輪）
+    if (!dateChecked && list.length && !testRounds) {
+      dateChecked = true;
       const d = new Date(list[0].time + 8 * 3600e3).toISOString().slice(0, 10);
       if (d !== date) { console.log(`今天沒開盤（報價日期 ${d}），結束`); return; }
     }
@@ -92,7 +94,7 @@ async function main() {
       try { await saveFlowDayRemote(day); } catch (e) { console.error("Supabase 寫入失敗", (e as Error).message); }
     }
     const total = Object.values(point.s).reduce((a, v) => a + v[0], 0);
-    console.log(`${point.t} 第${round}輪 ${list.length}檔（Yahoo 內外盤 ${io.size} 檔） ${Date.now() - started}ms 全市場淨額 ${total.toFixed(2)} 億`);
+    console.log(`${point.t} 第${round}輪 ${list.length}檔（證交所 ${quoteStats.mis}、Yahoo 補 ${quoteStats.yahoo}；問 ${quoteStats.asked} 次，被擋 ${quoteStats.blocked}、逾時 ${quoteStats.timeout}、其他 ${quoteStats.other}；Yahoo 內外盤 ${io.size} 檔） ${Date.now() - started}ms 全市場淨額 ${total.toFixed(2)} 億`);
     if (testRounds && round >= testRounds) break;
     await sleep(Math.max(1000, INTERVAL - (Date.now() - started)));
   }

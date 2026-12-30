@@ -1,7 +1,7 @@
 // 證交所基本市況報導（MIS）即時報價。一次最多查 100 檔，依序查才不會被限速。
 import { getDaily } from "./history";
 import { load, historyKey } from "./indexHist";
-import { yahooQuotes } from "./yahooFlow";
+import { yahooQuotes, type YQuote } from "./yahooFlow";
 export type Quote = {
   c: string; // 代號
   n: string; // 名稱
@@ -150,7 +150,9 @@ function parse(x: any): Quote {
   };
 }
 
-async function fetchBatch(chs: string[], timeout = 3000): Promise<Quote[] | null> {
+type Fail = "blocked" | "timeout" | "other"; // blocked：證交所回「因為安全性考量…無法呈現」的 HTML 頁
+
+async function fetchBatch(chs: string[], timeout = 3000): Promise<Quote[] | Fail> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeout);
   try {
@@ -159,21 +161,65 @@ async function fetchBatch(chs: string[], timeout = 3000): Promise<Quote[] | null
       headers: { "User-Agent": "Mozilla/5.0" },
       cache: "no-store",
     });
-    const j = await r.json();
-    if (!Array.isArray(j.msgArray)) return null;
+    const text = await r.text();
+    if (!r.ok || text.trimStart().startsWith("<")) return "blocked";
+    const j = JSON.parse(text);
+    if (!Array.isArray(j.msgArray)) return "other";
     return j.msgArray.filter((x: { c?: string }) => x.c).map(parse);
   } catch {
-    return null;
+    return ctl.signal.aborted ? "timeout" : "other";
   } finally {
     clearTimeout(t);
   }
 }
 
+/** 最近一次抓報價的狀況（給記錄器印出來，查問題用） */
+export const quoteStats = { mis: 0, yahoo: 0, asked: 0, blocked: 0, timeout: 0, other: 0 };
+
 /** chs 形如 "tse_2330.tw"、"otc_6488.tw"、"tse_t00.tw" */
 export async function getQuotes(chs: string[], budgetMs = 35_000): Promise<Quote[]> {
-  const out = await misQuotes(chs, budgetMs);
+  const st = { mis: 0, yahoo: 0, asked: 0, blocked: 0, timeout: 0, other: 0 };
+  const out = await misQuotes(chs, budgetMs, st);
+  st.mis = out.length;
   await withYahoo(out);
-  return out;
+  const extra = await fillFromYahoo(chs, out);
+  st.yahoo = extra.length;
+  Object.assign(quoteStats, st);
+  return [...out, ...extra];
+}
+
+/** 證交所沒回應的個股：整筆改用 Yahoo（含昨收、漲跌停價、五檔）。只收今天的報價，假日不會誤補 */
+async function fillFromYahoo(chs: string[], got: Quote[]): Promise<Quote[]> {
+  const have = new Set(got.map((q) => `${q.m}_${q.c}`));
+  const miss = chs.map((x) => /^(tse|otc)_(\d\w*)\.tw$/.exec(x)).filter((x) => x !== null)
+    .map((x) => ({ m: x[1] as "tse" | "otc", c: x[2] })).filter((x) => !have.has(`${x.m}_${x.c}`));
+  if (!miss.length) return [];
+  const yq = await yahooQuotes(miss).catch(() => new Map<string, YQuote>());
+  const today = twDate(Date.now()), { dates } = getDaily();
+  if (new Date(Date.now() + 8 * 3600e3).getUTCDay() % 6 === 0) return [];
+  // 今天還沒成交的股票，Yahoo 不給時間：要有別檔證明今天有開盤才補（價格用昨收，跟 MIS 的處理一樣）
+  const now = Math.max(0, ...[...got, ...yq.values()].map((q) => q.time).filter((t) => twDate(t) === today));
+  const res: Quote[] = [];
+  for (const { m, c } of miss) {
+    const y = yq.get(c);
+    // Yahoo 問錯市場也會回正確市場的資料，所以要比對市場，免得同一檔出現兩次
+    if (!y || y.m !== m || !y.prev) continue;
+    if (!y.time) {
+      if (!now) continue;
+      const [up, down] = limits(y.prev);
+      res.push({ c, n: y.name, m, price: y.prev, prev: y.prev, open: y.prev, high: y.prev, low: y.prev, vol: 0, tickVol: 0, ask: y.ask, askV: y.askV, bid: y.bid, bidV: y.bidV, up, down, time: now });
+      continue;
+    }
+    if (twDate(y.time) !== today) continue;
+    const off = dates.at(-1) === today ? officialOhl(c, y.time) : null;
+    lastTrade.set(c, y.price);
+    res.push({
+      c, n: y.name, m, price: y.price, prev: y.prev,
+      open: off?.[0] ?? y.open, high: off?.[1] ?? y.high, low: off?.[2] ?? y.low, vol: Math.max(Math.round(y.vol), off?.[3] ?? 0),
+      tickVol: y.tickVol, ask: y.ask, askV: y.askV, bid: y.bid, bidV: y.bidV, up: y.up, down: y.down, time: y.time,
+    });
+  }
+  return res;
 }
 
 /**
@@ -191,7 +237,7 @@ async function withYahoo(qs: Quote[]) {
   const yq = await yahooQuotes(need.map((q) => ({ c: q.c, m: q.m }))).catch(() => new Map());
   for (const q of need) {
     const y = yq.get(q.c);
-    if (!y || twDate(y.time) !== twDate(q.time)) continue;
+    if (!y?.time || twDate(y.time) !== twDate(q.time)) continue;
     if (q.up && (y.price > q.up || y.price < q.down)) continue;
     if (!(q.open > 0)) q.open = y.open;
     q.high = Math.max(q.high || 0, y.high);
@@ -201,22 +247,48 @@ async function withYahoo(qs: Quote[]) {
   }
 }
 
-async function misQuotes(chs: string[], budgetMs: number): Promise<Quote[]> {
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// 上一次全市場抓取被擋掉一半以上時，下一次只問一半批次（兩半輪流），其他交給 Yahoo，減少對證交所的請求
+let easeOff = false;
+let half = 0;
+
+async function misQuotes(chs: string[], budgetMs: number, st: typeof quoteStats): Promise<Quote[]> {
+  const parts: string[][] = [];
+  for (let i = 0; i < chs.length; i += 100) parts.push(chs.slice(i, i + 100));
+  const big = parts.length > 2;
+  // Yahoo 補不了指數，所以含指數的批次每次都問，也多試幾次
+  const isIndex = (p: string[]) => p.some((x) => !/^(tse|otc)_\d/.test(x));
+  let ask = parts;
+  if (big && easeOff) { half ^= 1; ask = parts.filter((p, i) => isIndex(p) || i % 2 === half); }
+
   const out: Quote[] = [];
   const failed: string[][] = [];
-  const deadline = Date.now() + budgetMs;
-  for (let i = 0; i < chs.length; i += 100) {
-    const part = chs.slice(i, i + 100);
-    let res: Quote[] | null = null;
-    // 超過時間預算就不再重試，避免一輪拖太久
-    for (let k = 0; k < 3 && !res && (k === 0 || Date.now() < deadline); k++) res = await fetchBatch(part, 4000);
-    if (res) out.push(...res); else failed.push(part);
+  // 全市場最多花 20 秒在證交所，剩下的 Yahoo 約 2 秒就能補齊，記錄器才趕得上每 30 秒一輪
+  const deadline = Date.now() + (big ? Math.min(budgetMs, 20_000) : budgetMs);
+  let answered = 0;
+  const tryOnce = async (p: string[], timeout: number) => {
+    st.asked++;
+    const r = await fetchBatch(p, timeout);
+    if (Array.isArray(r)) { out.push(...r); answered++; return true; }
+    st[r]++;
+    return false;
+  };
+  for (const p of ask) {
+    if (Date.now() > deadline) break;
+    const tries = !big || isIndex(p) ? 3 : 1;
+    let ok = false;
+    for (let k = 0; k < tries && !ok && (k === 0 || Date.now() < deadline); k++) {
+      if (k) await sleep(500); // 被擋時馬上重試多半還是被擋
+      ok = await tryOnce(p, 4000);
+    }
+    if (!ok) failed.push(p);
   }
-  // 失敗的批次最後再補抓一次（證交所偶爾某一批回得很慢）
-  for (const part of failed) {
-    if (Date.now() > deadline + 10_000) break;
-    const res = await fetchBatch(part, 6000);
-    if (res) out.push(...res);
+  if (!big) return out;
+  easeOff = answered * 2 <= ask.length; // 時間用完還沒問到的也算沒回應
+  // 只有零星幾批失敗才補抓一次；失敗一大半代表正在被擋，再問也沒用
+  if (!easeOff) for (const p of failed) {
+    if (Date.now() > deadline) break;
+    await tryOnce(p, 6000);
   }
   return out;
 }
