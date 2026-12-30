@@ -69,6 +69,7 @@ export default function StockPage() {
             <ExportBtn name={`${code}${q?.n ?? ""}`} target={() => document.getElementById("stock-area")} />
             <button className={`btn ${wl.has(code) ? "on" : "gold"}`} onClick={() => wl.toggle(code)}>{wl.has(code) ? "✓ 已加入自選" : "☆ 加入自選"}</button>
             <button className="btn" onClick={() => setAlert(true)} disabled={!q}>🔔 設定提醒</button>
+            <Link className="btn" href={`/portfolio?add=${code}`}>記一筆</Link>
           </span>
         </div>
         {q && q.price > 0 && (

@@ -32,7 +32,8 @@
     "surge-shadow": "tsx scripts/surge-shadow.ts",
     "surge-walkforward": "tsx scripts/surge-walkforward.ts",
     "exright": "tsx scripts/exright.ts",
-    "ai-check": "tsx scripts/ai-check.ts"
+    "ai-check": "tsx scripts/ai-check.ts",
+    "portfolio-check": "tsx scripts/portfolio-check.ts"
   },
   "dependencies": {
     "@vercel/functions": "^3.10.3",
