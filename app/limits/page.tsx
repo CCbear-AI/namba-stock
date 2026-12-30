@@ -8,6 +8,7 @@ import Distribution from "@/components/Distribution";
 import { isLimitUp, isLimitDown, lockedUp, openedUp, openedDown } from "@/lib/conditions";
 import type { ScanRow } from "@/lib/scan";
 import Help from "@/components/Help";
+import DispTag from "@/components/DispTag";
 
 type Scan = { time: number; open: boolean; rows: ScanRow[] };
 type Ev = { limits: Record<string, { up?: string; upOpen?: number; dn?: string; dnOpen?: number }>; today?: boolean };
@@ -84,7 +85,7 @@ export default function Limits() {
             <thead><tr><th>股票</th><th className="!text-left">族群</th><th>成交價</th><th>漲跌幅</th><th>首次{tab.startsWith("dn") ? "跌停" : "漲停"}時間</th><th>連續天數</th><th>{tab.startsWith("dn") ? "跌停委賣" : "漲停委買"} (張)</th><th>成交量 (張)</th><th>狀態</th></tr></thead>
             <tbody>{list.map((r) => (
               <tr key={r.c}>
-                <td><Link href={`/stock/${r.c}`} className="hover:text-[var(--gold-2)]"><span className="mono text-text-2 mr-2">{r.c}</span>{r.n}</Link></td>
+                <td><Link href={`/stock/${r.c}`} className="hover:text-[var(--gold-2)]"><span className="mono text-text-2 mr-2">{r.c}</span>{r.n}</Link><DispTag code={r.c} /></td>
                 <td className="!text-left text-text-2">{r.ind}</td>
                 <td className={`mono ${cls(r.chg)}`}>{price(r.price)}</td>
                 <td className={`mono ${cls(r.pct)}`}>{pct(r.pct)}</td>

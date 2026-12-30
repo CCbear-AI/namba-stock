@@ -10,6 +10,7 @@ import Fundamental from "@/components/Fundamental";
 import Checkup from "@/components/Checkup";
 import NewsCard from "@/components/NewsCard";
 import Help from "@/components/Help";
+import StockEvents from "@/components/StockEvents";
 import { ChipsSummary, Branches } from "@/components/StockChips";
 import { usePoll, useRecent, useWatchlist } from "@/components/hooks";
 import { cls, pct, price, num, hm } from "@/components/fmt";
@@ -86,6 +87,7 @@ export default function StockPage() {
             {q.row && <span>市值 <span className="text-text">{num(q.row.cap)} 億</span></span>}
           </div>
         )}
+        <StockEvents code={code} />
         {(error || q?.error) && <div className="sub mt-2">{q?.error ?? error}</div>}
       </div>
 

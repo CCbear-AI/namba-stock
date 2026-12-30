@@ -32,6 +32,7 @@
     "surge-shadow": "tsx scripts/surge-shadow.ts",
     "surge-walkforward": "tsx scripts/surge-walkforward.ts",
     "exright": "tsx scripts/exright.ts",
+    "calendar": "tsx scripts/calendar.ts",
     "ai-check": "tsx scripts/ai-check.ts",
     "portfolio-check": "tsx scripts/portfolio-check.ts"
   },

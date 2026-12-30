@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { usePoll, useWatchlist } from "@/components/hooks";
 import { cls, pct, price } from "@/components/fmt";
 import Help, { Term } from "@/components/Help";
+import DispTag from "@/components/DispTag";
 import Highlight from "@/components/Highlight";
 import { SIG, type SurgeDay, type SigStat } from "@/lib/surgeSigs";
 
@@ -66,7 +67,7 @@ export default function Page() {
             <div key={x.c} className="px-2 py-2.5 border-t border-[#1c1f24] first:border-0 hover:bg-panel-2 rounded-lg cursor-pointer" onClick={() => router.push(`/stock/${x.c}`)}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="mono text-dim w-5 text-right">{k + 1}</span>
-                <span className="min-w-[9.5rem]"><span className="mono text-text-2 mr-1.5">{x.c}</span><b>{x.n}</b><span className="sub ml-1.5">{x.ind}</span></span>
+                <span className="min-w-[9.5rem]"><span className="mono text-text-2 mr-1.5">{x.c}</span><b>{x.n}</b><DispTag code={x.c} /><span className="sub ml-1.5">{x.ind}</span></span>
                 <span className={`mono w-16 text-right ${cls(x.pct)}`}>{price(x.close)}</span>
                 <span className={`mono w-16 text-right ${cls(x.pct)}`}>{pct(x.pct)}</span>
                 <span className="flex items-center gap-1.5 w-28" title="飆股分數">
